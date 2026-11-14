@@ -1,88 +1,15 @@
-//
-//package org.firstinspires.ftc.teamcode;
-//
-//import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-//import com.qualcomm.robotcore.eventloop.opmode.Disabled;
-//import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-//import com.qualcomm.robotcore.hardware.DcMotor;
-//import com.qualcomm.robotcore.hardware.DcMotorSimple;
-//
-//@Autonomous(name = "Basic Auto", group = "Robot")
-////@Disabled
-//public class basicAuto extends LinearOpMode {
-//
-//    DcMotor frontLeftDrive;
-//    DcMotor frontRightDrive;
-//    DcMotor backLeftDrive;
-//    DcMotor backRightDrive;
-//
-//    @Override
-//    public void runOpMode() {
-//
-//        frontLeftDrive = hardwareMap.get(
-//                DcMotor.class, "Front Left Drive");
-//        frontRightDrive = hardwareMap.get(
-//                DcMotor.class, "Front Right Drive");
-//        backLeftDrive = hardwareMap.get(
-//                DcMotor.class, "Back Left Drive");
-//        backRightDrive = hardwareMap.get(
-//                DcMotor.class, "Back Right Drive");
-//
-//        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-//        frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
-//        backLeftDrive.setDirection(DcMotor.Direction.FORWARD);
-//        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
-//
-//        frontLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-//        frontRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-//        backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-//        backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-//
-//        telemetry.addData("Status: ", "Ready");
-//        telemetry.update();
-//
-//        waitForStart();
-//
-//        if (opModeIsActive()) {
-//
-//            // Drive forward at 50% power
-//            frontLeftDrive.setPower(0.5);
-//            frontRightDrive.setPower(0.5);
-//            backLeftDrive.setPower(0.5);
-//            backRightDrive.setPower(0.5);
-//
-//            // Keep moving forward for 2 seconds
-//            sleep(1000);
-//
-//            // Stop all four wheels
-//            stopDrive();
-//        }
-//
-//        stopDrive();
-//    }
-//
-//    private void stopDrive() {
-//        frontLeftDrive.setPower(0);
-//        frontRightDrive.setPower(0);
-//        backLeftDrive.setPower(0);
-//        backRightDrive.setPower(0);
-//    }
-//}
-
-
-
-
-
 
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-@Autonomous(name = "Basic Auto", group = "Robot")
+@Disabled
+@Autonomous(name = "Basic Auto", group = "AUTO")
 public class basicAuto extends LinearOpMode {
 
     DcMotor frontLeftDrive;
@@ -94,30 +21,49 @@ public class basicAuto extends LinearOpMode {
     DcMotorEx shooterMotor;
     DcMotorEx intakeMotor;
 
-    static final double SHOOTER_RPM = 2700;
+    static final double SHOOTER_RPM = 2575;
     static final double TICKS_PER_REV = 28;
 
     static final double SPINUP_TOLERANCE = 150;
     static final double SHOT_RPM_DROP = 300;
 
+    static final double MAX_SHOOTER_POWER = 1.0;
+    static final double MIN_SHOOTER_POWER = 0.0;
+
+    static final double SPINUP_TIMEOUT = 5.0;
+    static final double SHOT_TIMEOUT = 5.0;
+    static final double RECOVERY_TIMEOUT = 3.0;
+
+    ShooterPID shooterPID = new ShooterPID();
+
     @Override
     public void runOpMode() {
 
+        // HARDWARE INITIALIZATION
+
         frontLeftDrive = hardwareMap.get(
                 DcMotor.class, "Front Left Drive");
+
         frontRightDrive = hardwareMap.get(
                 DcMotor.class, "Front Right Drive");
+
         backLeftDrive = hardwareMap.get(
                 DcMotor.class, "Back Left Drive");
+
         backRightDrive = hardwareMap.get(
                 DcMotor.class, "Back Right Drive");
 
         transferMotor = hardwareMap.get(
                 DcMotor.class, "Transfer");
+
         shooterMotor = hardwareMap.get(
                 DcMotorEx.class, "Shooter");
+
         intakeMotor = hardwareMap.get(
                 DcMotorEx.class, "Intake Motor");
+
+
+        // MOTOR DIRECTIONS
 
         frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
@@ -126,18 +72,30 @@ public class basicAuto extends LinearOpMode {
 
         transferMotor.setDirection(DcMotor.Direction.REVERSE);
 
+
+        // DRIVE MOTOR BRAKING
+
         frontLeftDrive.setZeroPowerBehavior(
                 DcMotor.ZeroPowerBehavior.BRAKE);
+
         frontRightDrive.setZeroPowerBehavior(
                 DcMotor.ZeroPowerBehavior.BRAKE);
+
         backLeftDrive.setZeroPowerBehavior(
                 DcMotor.ZeroPowerBehavior.BRAKE);
+
         backRightDrive.setZeroPowerBehavior(
                 DcMotor.ZeroPowerBehavior.BRAKE);
 
-        shooterMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        // SHOOTER SETUP
+        // Custom PID controls motor power, so use open-loop motor mode.
+
+        shooterMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+
         shooterMotor.setZeroPowerBehavior(
                 DcMotor.ZeroPowerBehavior.FLOAT);
+
 
         telemetry.addData("Status", "Ready");
         telemetry.update();
@@ -146,30 +104,38 @@ public class basicAuto extends LinearOpMode {
 
         if (!opModeIsActive()) return;
 
-        ElapsedTime timer = new ElapsedTime();
 
-        // STEP 1: START SHOOTER AND INTAKE
-        shooterMotor.setVelocity(
-                SHOOTER_RPM * TICKS_PER_REV / 60.0);
+        ElapsedTime timer = new ElapsedTime();
+        ElapsedTime dropTimer = new ElapsedTime();
+
+        int ballsShot = 0;
+
+        boolean shooterReady = false;
+        boolean allBallsShot = false;
+
+
+        // STEP 1: START INTAKE AND SPIN UP SHOOTER
 
         intakeMotor.setPower(1);
 
-        // STEP 2: WAIT FOR SHOOTER TO REACH SPEED
-        boolean shooterReady = false;
-
         timer.reset();
 
-        while (opModeIsActive() && timer.seconds() < 5) {
+        while (opModeIsActive()
+                && timer.seconds() < SPINUP_TIMEOUT) {
 
-            // Keep intake running
+            // Apply custom PID control
+            updateShooterPID();
+
             intakeMotor.setPower(1);
 
             double rpm = getShooterRPM();
 
-            telemetry.addData("Status", "Spinning up");
+            telemetry.addData("Status", "Spinning Up");
             telemetry.addData("Target RPM", SHOOTER_RPM);
             telemetry.addData("Current RPM", rpm);
-            telemetry.addData("Intake", "RUNNING");
+            telemetry.addData("PID Power",
+                    shooterMotor.getPower());
+
             telemetry.update();
 
             if (rpm >= SHOOTER_RPM - SPINUP_TOLERANCE) {
@@ -180,8 +146,8 @@ public class basicAuto extends LinearOpMode {
             idle();
         }
 
-        // STEP 3: FEED AND SHOOT 3 BALLS
-        boolean allBallsShot = shooterReady;
+
+        // STEP 2: SHOOT THREE BALLS
 
         if (shooterReady && opModeIsActive()) {
 
@@ -190,56 +156,108 @@ public class basicAuto extends LinearOpMode {
             for (int ball = 1; ball <= 3; ball++) {
 
                 boolean shotDetected = false;
+                boolean dropStarted = false;
 
-                // Wait for RPM drop caused by a ball
+                // Start shot timeout
                 timer.reset();
 
-                while (opModeIsActive() && timer.seconds() < 4) {
+                // WAIT FOR BALL TO CAUSE RPM DROP
 
-                    // KEEP INTAKE RUNNING
+                while (opModeIsActive()
+                        && timer.seconds() < SHOT_TIMEOUT) {
+
+                    updateShooterPID();
+
                     intakeMotor.setPower(1);
 
                     double rpm = getShooterRPM();
 
-                    telemetry.addData("Status", "Feeding balls");
+                    telemetry.addData(
+                            "Status", "Feeding Ball");
+
                     telemetry.addData("Ball", ball);
-                    telemetry.addData("Shooter RPM", rpm);
-                    telemetry.addData("Transfer", "RUNNING");
-                    telemetry.addData("Intake", "RUNNING");
+
+                    telemetry.addData(
+                            "Shooter RPM", rpm);
+
+                    telemetry.addData(
+                            "Target RPM", SHOOTER_RPM);
+
+                    telemetry.addData(
+                            "Transfer", "RUNNING");
+
                     telemetry.update();
 
+
+                    // Require a brief sustained RPM drop
                     if (rpm <= SHOOTER_RPM - SHOT_RPM_DROP) {
-                        shotDetected = true;
-                        break;
+
+                        if (!dropStarted) {
+                            dropTimer.reset();
+                            dropStarted = true;
+                        }
+
+                        if (dropTimer.seconds() >= 0.08) {
+                            shotDetected = true;
+                            break;
+                        }
+
+                    } else {
+                        dropStarted = false;
                     }
 
                     idle();
                 }
 
+
+                // STOP IF SHOT WAS NOT DETECTED
+
                 if (!shotDetected) {
-                    allBallsShot = false;
+
+                    telemetry.addData(
+                            "ERROR", "Ball " + ball + " not detected");
+
+                    telemetry.update();
+
                     break;
                 }
 
-                // Wait for shooter to recover before next shot
-                timer.reset();
+                ballsShot++;
+
+
+                // STEP 3: WAIT FOR SHOOTER TO RECOVER
 
                 boolean recovered = false;
 
-                while (opModeIsActive() && timer.seconds() < 3) {
+                timer.reset();
 
-                    // KEEP INTAKE RUNNING DURING RECOVERY
+                while (opModeIsActive()
+                        && timer.seconds() < RECOVERY_TIMEOUT) {
+
+                    // PID CONTINUES CONTROLLING SHOOTER
+                    updateShooterPID();
+
                     intakeMotor.setPower(1);
 
                     double rpm = getShooterRPM();
 
-                    telemetry.addData("Status", "Shooter recovering");
-                    telemetry.addData("Ball detected", ball);
-                    telemetry.addData("Shooter RPM", rpm);
-                    telemetry.addData("Intake", "RUNNING");
+                    telemetry.addData(
+                            "Status", "Shooter Recovering");
+
+                    telemetry.addData(
+                            "Balls Shot", ballsShot);
+
+                    telemetry.addData(
+                            "Shooter RPM", rpm);
+
+                    telemetry.addData(
+                            "Target RPM", SHOOTER_RPM);
+
                     telemetry.update();
 
+
                     if (rpm >= SHOOTER_RPM - SPINUP_TOLERANCE) {
+
                         recovered = true;
                         break;
                     }
@@ -247,24 +265,43 @@ public class basicAuto extends LinearOpMode {
                     idle();
                 }
 
+
+                // STOP IF SHOOTER CANNOT RECOVER
+
                 if (!recovered) {
-                    allBallsShot = false;
+
+                    telemetry.addData(
+                            "ERROR", "Shooter failed to recover");
+
+                    telemetry.update();
+
                     break;
                 }
 
-                telemetry.addData("Balls Shot", ball);
+
+                telemetry.addData(
+                        "Balls Successfully Detected", ballsShot);
+
                 telemetry.update();
             }
         }
 
-        // STEP 4: STOP INTAKE AND TRANSFER AFTER SHOOTING
+
+        // STEP 4: STOP FEEDING
+
         transferMotor.setPower(0);
         intakeMotor.setPower(0);
 
-        // STEP 5: DRIVE FORWARD ONLY AFTER 3 DETECTED SHOTS
+        allBallsShot = (ballsShot == 3);
+
+
+        // STEP 5: DRIVE ONLY AFTER THREE DETECTED SHOTS
+
         if (opModeIsActive() && allBallsShot) {
 
-            telemetry.addData("Status", "3 balls shot - Driving");
+            telemetry.addData(
+                    "Status", "3 Balls Shot - Driving");
+
             telemetry.update();
 
             frontLeftDrive.setPower(0.5);
@@ -275,23 +312,62 @@ public class basicAuto extends LinearOpMode {
             sleep(1000);
         }
 
-        // STEP 6: STOP EVERYTHING
-        stopDrive();
-        transferMotor.setPower(0);
-        shooterMotor.setPower(0);
-        intakeMotor.setPower(0);
 
-        telemetry.addData("Status",
-                allBallsShot ? "Finished" : "Shooting incomplete");
+        // STEP 6: STOP EVERYTHING
+
+        stopDrive();
+
+        transferMotor.setPower(0);
+        intakeMotor.setPower(0);
+        shooterMotor.setPower(0);
+
+
+        telemetry.addData(
+                "Balls Shot", ballsShot);
+
+        telemetry.addData(
+                "Status",
+                allBallsShot ? "Finished" : "Shooting Incomplete");
+
         telemetry.update();
     }
 
+
+    // CUSTOM PID SHOOTER CONTROL
+
+    private void updateShooterPID() {
+
+        double currentRPM = getShooterRPM();
+
+        double shooterPower = shooterPID.calculate(
+                SHOOTER_RPM,
+                currentRPM
+        );
+
+        // Limit motor power to valid range
+
+        shooterPower = Math.max(
+                MIN_SHOOTER_POWER,
+                Math.min(MAX_SHOOTER_POWER, shooterPower)
+        );
+
+        shooterMotor.setPower(shooterPower);
+    }
+
+
+    // GET CURRENT SHOOTER RPM
+
     private double getShooterRPM() {
+
         return Math.abs(shooterMotor.getVelocity())
                 * 60.0 / TICKS_PER_REV;
     }
 
+
+    // STOP DRIVE MOTORS
+
     private void stopDrive() {
+
         frontLeftDrive.setPower(0);
         frontRightDrive.setPower(0);
         backLeftDrive.setPower(0);

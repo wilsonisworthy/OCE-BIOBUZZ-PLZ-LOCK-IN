@@ -9,10 +9,12 @@ public class ShooterPID {
     // Starting gains, these need to be tuned on the robot
     // FTC Dashboard can change these while the robot runs, but copy the final values here
     // because dashboard changes are lost when the robot restarts
-    public static double kP = 0.0005;
-    public static double kI = 0.00025;
-    public static double kD = 0;
-    public static double kF = 1.0 / 6000;
+    public static double kP = 0.001; // Default 0.0005
+    public static double kI = 0.00025; // Default 0.00025
+    public static double kD = 0; // Default 0
+    public static double kF = 1.0 / 6000; // Default 1.0 / 6000
+
+
 
     // Limits how much power the I term can add, so it doesn't wind up during spin-up
     private static final double MAX_INTEGRAL_POWER = 0.25;
@@ -23,6 +25,7 @@ public class ShooterPID {
     private boolean firstRun = true;
 
     public double calculate(double targetVelocity, double currentVelocity) {
+
         double error = targetVelocity - currentVelocity;
         double derivative = 0;
 

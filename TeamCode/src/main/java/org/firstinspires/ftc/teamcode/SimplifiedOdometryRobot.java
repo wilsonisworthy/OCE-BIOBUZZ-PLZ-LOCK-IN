@@ -98,8 +98,8 @@ public class SimplifiedOdometryRobot {
         leftBackDrive = myOpMode.hardwareMap.get(DcMotor.class, "Back Left Drive");
         rightBackDrive = myOpMode.hardwareMap.get(DcMotor.class, "Back Right Drive");
 
-        leftBackDrive.setDirection(DcMotor.Direction.FORWARD);
-        rightBackDrive.setDirection(DcMotor.Direction.REVERSE);
+        leftBackDrive.setDirection(DcMotor.Direction.REVERSE);
+        rightBackDrive.setDirection(DcMotor.Direction.FORWARD);
         leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
         rightFrontDrive.setDirection(DcMotor.Direction.FORWARD);
         imu = myOpMode.hardwareMap.get(IMU.class, "imu");

@@ -1,5 +1,10 @@
 package org.firstinspires.ftc.teamcode;
 
+import static org.firstinspires.ftc.teamcode.ShooterPID.kD;
+import static org.firstinspires.ftc.teamcode.ShooterPID.kF;
+import static org.firstinspires.ftc.teamcode.ShooterPID.kI;
+import static org.firstinspires.ftc.teamcode.ShooterPID.kP;
+
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
@@ -15,7 +20,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import com.qualcomm.robotcore.hardware.NormalizedColorSensor;
 import com.qualcomm.robotcore.hardware.NormalizedRGBA;
 
-@TeleOp(name = "BIOBUZZ TELEOP", group = "Robot")
+@TeleOp(name = "BIOBUZZ TELEOP", group = "TELEOP")
 
 public class BIOBUZZ_TELEOP extends OpMode {
     // This declares the four motors needed
@@ -29,9 +34,12 @@ public class BIOBUZZ_TELEOP extends OpMode {
     DcMotorEx shooterMotor;
 
     Servo flowerServo;
+    Servo flowerServo2;
+    Servo indicatorLight;
     NormalizedColorSensor colorSensor;
-    double intakeSpeed = 0.7;
+    double intakeSpeed = 0.8;
     double servoPos = 0.19;
+    double frontFlowerPos = 0.5;
 
     // This assumes a 6000 RPM motor with 28 ticks per revolution, change these if yours is different
     static final double SHOOTER_MAX_RPM = 6000;
@@ -39,7 +47,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
     ShooterPID shooterPID = new ShooterPID();
 
-    double shooterTargetRPM = 2400;
+    double shooterTargetRPM = 2600;
     double shooterRPM = 0;
     double shooterPower = 0;
     String colorDetected;
@@ -60,9 +68,10 @@ public class BIOBUZZ_TELEOP extends OpMode {
         transferMotor = hardwareMap.get(DcMotor.class, "Transfer");
         shooterMotor = hardwareMap.get(DcMotorEx.class,"Shooter");
         colorSensor = hardwareMap.get(NormalizedColorSensor.class, "colorSensor");
+        indicatorLight = hardwareMap.get(Servo.class, "color");
 
         flowerServo = hardwareMap.get(Servo.class, "flower"); // port 5 expansion hub
-
+        flowerServo2 = hardwareMap.get(Servo.class, "flower2");
 
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
@@ -94,6 +103,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         imu.initialize(new IMU.Parameters(orientationOnRobot));
 
         flowerServo.setPosition(servoPos);
+        flowerServo2.setPosition(frontFlowerPos);
     }
 
     @Override
@@ -105,7 +115,20 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
         driveFieldRelative(Math.pow(-gamepad1.left_stick_y, 3), Math.pow(gamepad1.left_stick_x, 3), Math.pow(gamepad1.right_stick_x,3));
 
-//
+
+        if(Math.abs(shooterRPM-shooterTargetRPM)<75){
+            indicatorLight.setPosition(0.5);
+        }  else {
+            indicatorLight.setPosition(0.3);
+        }
+
+        if(gamepad2.y){
+            frontFlowerPos = 0.98;
+        } else if (gamepad2.a){
+            frontFlowerPos = 0.44;
+        }
+
+        //Default no color = 0
 //        testMotor();
 
         telemetry.addData("Status", "Running");
@@ -113,6 +136,8 @@ public class BIOBUZZ_TELEOP extends OpMode {
         telemetry.addData("Shooter Target RPM: ", shooterTargetRPM);
         telemetry.addData("Shooter RPM: ", shooterRPM);
         telemetry.addData("Shooter Power: ", shooterPower);
+        telemetry.addData("Indicator Light: ", indicatorLight.getPosition());
+        telemetry.addData("Flower Servo Pos: ", flowerServo2.getPosition());
         telemetry.update();
 
 
@@ -137,17 +162,6 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
         if (gamepad1.a) {
             imu.resetYaw();
-        }
-    }
-
-    public void updateSensor(){
-        NormalizedRGBA colors = colorSensor.getNormalizedColors();
-
-        if (colors.red > colors.blue * 1.3 &&
-                colors.green > colors.blue * 1.3) {
-            colorDetected = "YELLOW";
-        } else {
-            colorDetected = "WHITE";
         }
     }
 
@@ -185,9 +199,20 @@ public class BIOBUZZ_TELEOP extends OpMode {
         backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
     }
 
+    public void updateSensor(){
+        NormalizedRGBA colors = colorSensor.getNormalizedColors();
+
+        if (colors.red > colors.blue * 1.3 &&
+                colors.green > colors.blue * 1.3) {
+            colorDetected = "YELLOW";
+        } else {
+            colorDetected = "WHITE";
+        }
+    }
+
     public void DefaultControl(){
         //intake
-        if (gamepad2.right_bumper) {
+        if (gamepad2.right_bumper || gamepad2.x) {
             intakeMotor.setPower(intakeSpeed);
         } else if (gamepad2.left_bumper) {
             intakeMotor.setPower(-intakeSpeed);
@@ -204,10 +229,12 @@ public class BIOBUZZ_TELEOP extends OpMode {
             if (colorDetected == "YELLOW" && !gamepad2.x) {
                 transferMotor.setPower(0);
             } else if (colorDetected == "WHITE" && gamepad2.right_bumper) {
-                transferMotor.setPower(1);
+                transferMotor.setPower(0.7);
             } else if (gamepad2.x) {
                 transferMotor.setPower(1);
-            } else {
+            } else if (gamepad2.b){
+                transferMotor.setPower(-0.7);
+            }else{
                 transferMotor.setPower(0);
             }
         } else {
@@ -228,6 +255,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         }
 
         flowerServo.setPosition(servoPos);
+        flowerServo2.setPosition(frontFlowerPos);
 
         shooterControl();
     }
@@ -236,13 +264,13 @@ public class BIOBUZZ_TELEOP extends OpMode {
         if(gamepad2.dpad_left){
             shooterTargetRPM = 2400;
         } else if (gamepad2.dpad_right){
-            shooterTargetRPM = 4200;
+            shooterTargetRPM = 2600;
         }
 
         if (gamepad2.dpadUpWasPressed()){
-            shooterTargetRPM += 100;
+            shooterTargetRPM += 25;
         } else if (gamepad2.dpadDownWasPressed()){
-            shooterTargetRPM -= 100;
+            shooterTargetRPM -= 25;
         }
 
         shooterTargetRPM = Math.max(0, shooterTargetRPM);

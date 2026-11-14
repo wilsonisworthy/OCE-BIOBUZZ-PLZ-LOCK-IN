@@ -1,93 +1,48 @@
+
+/* Created by Phil Malone. 2023.
+    This class illustrates my simplified Odometry Strategy.
+    It implements basic straight line motions but with heading and drift controls to limit drift.
+    See the readme for a link to a video tutorial explaining the operation and limitations of the code.
+ */
+
 package org.firstinspires.ftc.teamcode;
 
-import com.acmerobotics.dashboard.FtcDashboard;
-import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.IMU;
-import com.qualcomm.robotcore.hardware.NormalizedColorSensor;
-import com.qualcomm.robotcore.hardware.Servo;
 
-@Autonomous(name="BIOBUZZ AUTO", group = "Robot")
-public class BIOBUZZ_AUTO extends LinearOpMode {
-    DcMotor frontLeftDrive;
-    DcMotor frontRightDrive;
-    DcMotor backLeftDrive;
+/*
+ * This OpMode illustrates an autonomous opmode using simple Odometry
+ * All robot functions are performed by an external "Robot" class that manages all hardware interactions.
+ * Pure Drive or Strafe motions are maintained using two Odometry Wheels.
+ * The IMU gyro is used to stabilize the heading during all motions
+ */
 
-    DcMotor backRightDrive;
-    DcMotor intakeMotor;
-    DcMotor transferMotor;
-    DcMotorEx shooterMotor;
+@Autonomous(name="BIOBUZZ AUTO", group = "AUTO")
+public class BIOBUZZ_AUTO extends LinearOpMode
+{
+    // get an instance of the "Robot" class.
+    private SimplifiedOdometryRobot robot = new SimplifiedOdometryRobot(this);
 
-    Servo flowerServo;
-    NormalizedColorSensor colorSensor;
-    double intakeSpeed = 0.7;
-    double servoPos = 0.19;
+    @Override public void runOpMode()
+    {
+        // Initialize the robot hardware & Turn on telemetry
+        robot.initialize(true);
 
-    // This assumes a 6000 RPM motor with 28 ticks per revolution, change these if yours is different
-    static final double SHOOTER_MAX_RPM = 6000;
-    static final double SHOOTER_TICKS_PER_REV = 28;
+        // Wait for driver to press start
+        telemetry.addData(">", "Touch Play to run Auto");
+        telemetry.update();
 
-    ShooterPID shooterPID = new ShooterPID();
+        waitForStart();
+        robot.resetHeading();  // Reset heading to set a baseline for Auto
 
-    double shooterTargetRPM = 2400;
-    double shooterRPM = 0;
-    double shooterPower = 0;
-    String colorDetected;
+        // Run Auto if stop was not pressed.
+        if (opModeIsActive())
+        {
+            // Note, this example takes more than 30 seconds to execute, so turn OFF the auto timer.
 
-    IMU imu;
-
-    @Override
-    public void runOpMode() {
-        // Sends telemetry to both the Driver Station and FTC Dashboard
-        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-
-        frontLeftDrive = hardwareMap.get(DcMotor.class, "Front Left Drive");
-        frontRightDrive = hardwareMap.get(DcMotor.class, "Front Right Drive");
-        backLeftDrive = hardwareMap.get(DcMotor.class, "Back Left Drive");
-        backRightDrive = hardwareMap.get(DcMotor.class, "Back Right Drive");
-        intakeMotor = hardwareMap.get(DcMotor.class, "Intake Motor");
-        transferMotor = hardwareMap.get(DcMotor.class, "Transfer");
-        shooterMotor = hardwareMap.get(DcMotorEx.class,"Shooter");
-        colorSensor = hardwareMap.get(NormalizedColorSensor.class, "colorSensor");
-
-        flowerServo = hardwareMap.get(Servo.class, "flower"); // port 5 expansion hub
-
-
-        // We set the left motors in reverse which is needed for drive trains where the left
-        // motors are opposite to the right ones.
-        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backRightDrive.setDirection(DcMotor.Direction.FORWARD);
-        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        transferMotor.setDirection(DcMotor.Direction.REVERSE);
-
-        // ShooterPID sets the power itself, so the hub's built in velocity control stays off.
-        // The encoder can still be read in this mode.
-        shooterMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-
-        frontLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        frontRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
-
-        imu = hardwareMap.get(IMU.class, "imu");
-        // This needs to be changed to match the orientation on your robot
-        RevHubOrientationOnRobot.LogoFacingDirection logoDirection =
-                RevHubOrientationOnRobot.LogoFacingDirection.RIGHT;
-        RevHubOrientationOnRobot.UsbFacingDirection usbDirection =
-                RevHubOrientationOnRobot.UsbFacingDirection.UP;
-
-        RevHubOrientationOnRobot orientationOnRobot = new
-                RevHubOrientationOnRobot(logoDirection, usbDirection);
-        imu.initialize(new IMU.Parameters(orientationOnRobot));
-
-        flowerServo.setPosition(servoPos);
+            // Drive a large rectangle, turning at each corner
+            robot.drive(12, 0.70, 0.25); //0.25
+            sleep(2000);
+        }
     }
-
-}
 }
