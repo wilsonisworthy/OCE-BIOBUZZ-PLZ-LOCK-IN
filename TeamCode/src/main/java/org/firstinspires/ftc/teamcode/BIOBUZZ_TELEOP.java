@@ -6,6 +6,7 @@ import static org.firstinspires.ftc.teamcode.ShooterPID.kI;
 import static org.firstinspires.ftc.teamcode.ShooterPID.kP;
 
 import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -20,6 +21,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import com.qualcomm.robotcore.hardware.NormalizedColorSensor;
 import com.qualcomm.robotcore.hardware.NormalizedRGBA;
 
+@Config
 @TeleOp(name = "BIOBUZZ TELEOP", group = "TELEOP")
 
 public class BIOBUZZ_TELEOP extends OpMode {
@@ -27,8 +29,8 @@ public class BIOBUZZ_TELEOP extends OpMode {
     DcMotor frontLeftDrive;
     DcMotor frontRightDrive;
     DcMotor backLeftDrive;
-
     DcMotor backRightDrive;
+    
     DcMotor intakeMotor;
     DcMotor transferMotor;
     DcMotorEx shooterMotor;
@@ -50,6 +52,25 @@ public class BIOBUZZ_TELEOP extends OpMode {
     static final double TURRET_TICKS_PER_REV = 1478.675;
 
     double turretDeg = 0;
+    double currentTurretDeg = 0;
+
+    public static boolean automatic = false; //driver control
+    public static AprilTag.Alliance team = AprilTag.Alliance.RED;
+    public static boolean CAMERA_ON_TURRET = true;
+    public static double TURRET_SIGN = 1;
+    public static double TURRET_LIMIT = 180;
+    public static double WRAP_MARGIN = 10;
+
+    public static double TURRET_kP = 0.02;
+    public static double TURRET_kD = 0.0005;
+    public static double TURRET_kS = 0.05;
+    public static double TURRET_MAX_POWER = 0.8;
+    public static double TURRET_TOLERANCE = 1;
+
+    AprilTag hive;
+    boolean hiveEverSeen = false;
+    double hiveFieldHeading = 0;
+    Boolean turretWasAutomatic = null;
 
     ShooterPID shooterPID = new ShooterPID();
 
@@ -73,12 +94,13 @@ public class BIOBUZZ_TELEOP extends OpMode {
         intakeMotor = hardwareMap.get(DcMotor.class, "Intake Motor");
         transferMotor = hardwareMap.get(DcMotor.class, "Transfer");
         shooterMotor = hardwareMap.get(DcMotorEx.class,"Shooter");
-        colorSensor = hardwareMap.get(NormalizedColorSensor.class, "colorSensor");
-        indicatorLight = hardwareMap.get(Servo.class, "color");
         turretMotor = hardwareMap.get(DcMotorEx.class, "Turret");
 
         flowerServo = hardwareMap.get(Servo.class, "flower"); // port 5 expansion hub
         flowerServo2 = hardwareMap.get(Servo.class, "flower2");
+        
+        colorSensor = hardwareMap.get(NormalizedColorSensor.class, "colorSensor");
+        indicatorLight = hardwareMap.get(Servo.class, "color");
 
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
@@ -115,9 +137,16 @@ public class BIOBUZZ_TELEOP extends OpMode {
         flowerServo2.setPosition(frontFlowerPos);
 
         turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        turretMotor.setTargetPosition(0);
-        turretMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        turretMotor.setPower(0.8);   // must be nonzero or the turret won't move
+        turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        turretMotor.setPower(0);
+
+        hive = new AprilTag(hardwareMap, "Webcam 1");
+    }
+
+    @Override
+    public void stop() {
+        hive.close();
     }
 
     @Override
@@ -130,31 +159,15 @@ public class BIOBUZZ_TELEOP extends OpMode {
         driveFieldRelative(Math.pow(-gamepad1.left_stick_y, 3), Math.pow(gamepad1.left_stick_x, 3), Math.pow(gamepad1.right_stick_x,3));
 
 
-        if(Math.abs(shooterRPM-shooterTargetRPM)<75){
-            indicatorLight.setPosition(0.8);
-        }  else {
-            indicatorLight.setPosition(0.3);
-        }
-
-        if(gamepad2.y){
-            frontFlowerPos = 0.98;
-        } else if (gamepad2.a){
-            frontFlowerPos = 0.44;
-        }
-
-        //Default no color = 0
-//        testMotor();
 
         telemetry.addData("Status", "Running");
         telemetry.addData("Detected", colorDetected);
         telemetry.addData("Shooter Target RPM: ", shooterTargetRPM);
         telemetry.addData("Shooter RPM: ", shooterRPM);
         telemetry.addData("Shooter Power: ", shooterPower);
-        telemetry.addData("Indicator Light: ", indicatorLight.getPosition());
-        telemetry.addData("Flower Servo Pos: ", flowerServo2.getPosition());
-        telemetry.addData("Turret Target: ", turretMotor.getTargetPosition());
-        telemetry.addData("Turret Pos: ", turretMotor.getCurrentPosition());
-        telemetry.addData("Turret Deg: ", turretDeg);
+        telemetry.addData("Turret Target Deg: ", turretDeg);
+        telemetry.addData("Turret Current Deg: ", currentTurretDeg);
+        hive.addTelemetry(telemetry);
         telemetry.update();
 
 
@@ -191,12 +204,10 @@ public class BIOBUZZ_TELEOP extends OpMode {
         double backLeftPower = forward - right + rotate;
 
         double maxPower = 1.0;
-        double maxSpeed = 0.7;  // make this slower for outreaches
+        double maxSpeed = 1.0; 
 
         if(gamepad1.right_trigger>0.8){
             maxSpeed=0.5;
-        } else {
-            maxSpeed=0.7;
         }
 
         // This is needed to make sure we don't pass > 1.0 to any wheel
@@ -225,9 +236,24 @@ public class BIOBUZZ_TELEOP extends OpMode {
         } else {
             colorDetected = "WHITE";
         }
+
+        if(Math.abs(shooterRPM-shooterTargetRPM)<75){
+            indicatorLight.setPosition(0.8);
+        }  else {
+            indicatorLight.setPosition(0.3);
+        }
     }
 
     public void DefaultControl(){
+
+
+        if(gamepad2.y){
+            frontFlowerPos = 0.98;
+        } else if (gamepad2.a){
+            frontFlowerPos = 0.44;
+        }
+
+
         //intake
         if (gamepad2.right_bumper || gamepad2.x) {
             intakeMotor.setPower(intakeSpeed);
@@ -271,25 +297,110 @@ public class BIOBUZZ_TELEOP extends OpMode {
             servoPos = 0.19;
         }
 
-        if (gamepad1.x) {
-            turretDeg += 5;
-        }
-        else if (gamepad1.y) {
-            turretDeg -= 5;
-        }
+        turretControl();
 
         flowerServo.setPosition(servoPos);
         flowerServo2.setPosition(frontFlowerPos);
 
         shooterControl();
 
+    }
+
+    public void turretControl(){
+        currentTurretDeg = turretMotor.getCurrentPosition() * 360.0 / TURRET_TICKS_PER_REV;
+        double robotYaw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
+
+        hive.setAllianceFilter(team);
+        hive.update();
+
+        if (hive.hasTarget()) {
+            double hiveFromRobot = hive.getAngleToHive();
+            if (CAMERA_ON_TURRET) {
+                hiveFromRobot += TURRET_SIGN * currentTurretDeg;
+            }
+            hiveFieldHeading = robotYaw + hiveFromRobot;
+            hiveEverSeen = true;
+        }
+
+        if (!automatic) {
+            if (gamepad1.a) {
+                hiveFieldHeading -= robotYaw;
+            }
+            manualTurretControl();
+            return;
+        }
+
+        if (turretWasAutomatic == null || !turretWasAutomatic) {
+            turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            turretWasAutomatic = true;
+        }
+
+        if (hiveEverSeen) {
+            double hiveFromRobot = AngleUnit.normalizeDegrees(hiveFieldHeading - robotYaw);
+            turretDeg = pickTurretTarget(TURRET_SIGN * hiveFromRobot);
+        } else {
+            turretDeg = 0;
+        }
+
+        if (gamepad1.a) {
+            hiveFieldHeading -= robotYaw;
+        }
+
+        double error = turretDeg - currentTurretDeg;
+        double speed = turretMotor.getVelocity() * 360.0 / TURRET_TICKS_PER_REV;
+
+        double power = 0;
+        if (Math.abs(error) > TURRET_TOLERANCE) {
+            power = TURRET_kP * error
+                    - TURRET_kD * speed
+                    + Math.signum(error) * TURRET_kS;
+        }
+        power = Math.max(-TURRET_MAX_POWER, Math.min(TURRET_MAX_POWER, power));
+        turretMotor.setPower(power);
+    }
+
+    public void manualTurretControl(){
+
+        //remove top part if automated turret control is implemented
+
+        if(gamepad2.right_stick_x > 0.1){
+            turretDeg += Math.pow(gamepad2.right_stick_x, 3) * 10;
+        } else if (gamepad2.right_stick_x < -0.1){
+            turretDeg += Math.pow(gamepad2.right_stick_x, 3) * 10;
+        } else if (gamepad2.dpad_left){
+            turretDeg = 0;
+        }
+
+        turretDeg = Math.max(-180, turretDeg);
+        turretDeg = Math.min(180, turretDeg);
+
         turretMotor.setTargetPosition(degreesToTicks(turretDeg));
+
+        if (turretWasAutomatic == null || turretWasAutomatic) {
+            turretMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+            turretWasAutomatic = false;
+        }
+
+        turretMotor.setPower(Math.min(1, 0.5 + Math.abs(currentTurretDeg - turretDeg)*0.01));
+    }
+
+    private double pickTurretTarget(double target) {
+        double best = Double.NaN;
+        for (double option : new double[]{target - 360, target, target + 360}) {
+            if (Math.abs(option) <= TURRET_LIMIT + WRAP_MARGIN) {
+                if (Double.isNaN(best) || Math.abs(option - currentTurretDeg) < Math.abs(best - currentTurretDeg)) {
+                    best = option;
+                }
+            }
+        }
+        if (Double.isNaN(best)) {
+            best = target;
+        }
+        return Math.max(-TURRET_LIMIT, Math.min(TURRET_LIMIT, best));
     }
 
     public void shooterControl(){
-        if(gamepad2.dpad_left){
-            shooterTargetRPM = 2400;
-        } else if (gamepad2.dpad_right){
+        if (gamepad2.dpad_right){
             shooterTargetRPM = 2600;
         }
 
