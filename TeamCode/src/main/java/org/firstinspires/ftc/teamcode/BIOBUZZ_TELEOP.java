@@ -32,6 +32,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
     DcMotor intakeMotor;
     DcMotor transferMotor;
     DcMotorEx shooterMotor;
+    DcMotorEx turretMotor;
 
     Servo flowerServo;
     Servo flowerServo2;
@@ -45,9 +46,14 @@ public class BIOBUZZ_TELEOP extends OpMode {
     static final double SHOOTER_MAX_RPM = 6000;
     static final double SHOOTER_TICKS_PER_REV = 28;
 
+    static final double TURRET_MAX_RPM = 312;
+    static final double TURRET_TICKS_PER_REV = 1478.675;
+
+    double turretDeg = 0;
+
     ShooterPID shooterPID = new ShooterPID();
 
-    double shooterTargetRPM = 2600;
+    double shooterTargetRPM = 0; //2600
     double shooterRPM = 0;
     double shooterPower = 0;
     String colorDetected;
@@ -69,6 +75,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         shooterMotor = hardwareMap.get(DcMotorEx.class,"Shooter");
         colorSensor = hardwareMap.get(NormalizedColorSensor.class, "colorSensor");
         indicatorLight = hardwareMap.get(Servo.class, "color");
+        turretMotor = hardwareMap.get(DcMotorEx.class, "Turret");
 
         flowerServo = hardwareMap.get(Servo.class, "flower"); // port 5 expansion hub
         flowerServo2 = hardwareMap.get(Servo.class, "flower2");
@@ -79,6 +86,8 @@ public class BIOBUZZ_TELEOP extends OpMode {
         backRightDrive.setDirection(DcMotor.Direction.FORWARD);
         frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         transferMotor.setDirection(DcMotor.Direction.REVERSE);
+
+        turretMotor.setDirection(DcMotorEx.Direction.FORWARD);
 
         // ShooterPID sets the power itself, so the hub's built in velocity control stays off.
         // The encoder can still be read in this mode.
@@ -104,6 +113,11 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
         flowerServo.setPosition(servoPos);
         flowerServo2.setPosition(frontFlowerPos);
+
+        turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        turretMotor.setTargetPosition(0);
+        turretMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        turretMotor.setPower(0.8);   // must be nonzero or the turret won't move
     }
 
     @Override
@@ -117,7 +131,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
 
         if(Math.abs(shooterRPM-shooterTargetRPM)<75){
-            indicatorLight.setPosition(0.5);
+            indicatorLight.setPosition(0.8);
         }  else {
             indicatorLight.setPosition(0.3);
         }
@@ -138,6 +152,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
         telemetry.addData("Shooter Power: ", shooterPower);
         telemetry.addData("Indicator Light: ", indicatorLight.getPosition());
         telemetry.addData("Flower Servo Pos: ", flowerServo2.getPosition());
+        telemetry.addData("Turret Target: ", turretMotor.getTargetPosition());
+        telemetry.addData("Turret Pos: ", turretMotor.getCurrentPosition());
+        telemetry.addData("Turret Deg: ", turretDeg);
         telemetry.update();
 
 
@@ -174,12 +191,12 @@ public class BIOBUZZ_TELEOP extends OpMode {
         double backLeftPower = forward - right + rotate;
 
         double maxPower = 1.0;
-        double maxSpeed = 1.0;  // make this slower for outreaches
+        double maxSpeed = 0.7;  // make this slower for outreaches
 
         if(gamepad1.right_trigger>0.8){
             maxSpeed=0.5;
         } else {
-            maxSpeed=1.0;
+            maxSpeed=0.7;
         }
 
         // This is needed to make sure we don't pass > 1.0 to any wheel
@@ -254,10 +271,19 @@ public class BIOBUZZ_TELEOP extends OpMode {
             servoPos = 0.19;
         }
 
+        if (gamepad1.x) {
+            turretDeg += 5;
+        }
+        else if (gamepad1.y) {
+            turretDeg -= 5;
+        }
+
         flowerServo.setPosition(servoPos);
         flowerServo2.setPosition(frontFlowerPos);
 
         shooterControl();
+
+        turretMotor.setTargetPosition(degreesToTicks(turretDeg));
     }
 
     public void shooterControl(){
@@ -308,5 +334,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
         } else {
             backRightDrive.setPower(0);
         }
+    }
+
+    static int degreesToTicks(double degrees) {
+        return (int) (degrees / 360.0 * TURRET_TICKS_PER_REV);
     }
 }

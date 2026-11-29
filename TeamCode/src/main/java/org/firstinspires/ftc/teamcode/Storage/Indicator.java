@@ -12,7 +12,7 @@ public class Indicator extends LinearOpMode {
     @Override
     public void runOpMode() {
         // Map the servo from the hardware map (name must match your config file)
-        indicatorLight = hardwareMap.get(Servo.class, "indicatorLight");
+        indicatorLight = hardwareMap.get(Servo.class, "color");
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
