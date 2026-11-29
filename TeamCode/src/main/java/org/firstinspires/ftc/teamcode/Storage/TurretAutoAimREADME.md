@@ -16,7 +16,7 @@ The settings are at the top of `BIOBUZZ_TELEOP.java`. You can change them live i
 | Setting | Default | What it does |
 |---------|---------|--------------|
 | `automatic` | `true` | `true` aims at the hive by itself, `false` uses the gamepad 2 stick |
-| `team` | `RED` | Which alliance's hive to aim at |
+| `team` | `RED` | Which alliance's hive to aim at. Pick it during Init of `BIOBUZZ AUTO`: X = BLUE, B = RED |
 | `CAMERA_ON_TURRET` | `true` | `true` if the camera spins with the turret, `false` if it's bolted to the robot body |
 | `TURRET_SIGN` | `1` | `1` or `-1`. Flips which way the turret turns to face the hive |
 | `TURRET_LIMIT` | `180` | Farthest the turret may turn either way, in degrees |
