@@ -57,9 +57,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static boolean automatic = false; //driver control
     public static AprilTag.Alliance team = AprilTag.Alliance.RED;
     public static boolean CAMERA_ON_TURRET = true;
-    public static double TURRET_SIGN = 1;
-    public static double TURRET_LIMIT = 180;
-    public static double WRAP_MARGIN = 10;
+    public static double TURRET_SIGN = -1;
+    public static double TURRET_LIMIT = 160;
+    public static double WRAP_MARGIN = 5;
 
     public static double TURRET_kP = 0.02;
     public static double TURRET_kD = 0.0005;
@@ -97,7 +97,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         turretMotor = hardwareMap.get(DcMotorEx.class, "Turret");
 
         flowerServo = hardwareMap.get(Servo.class, "flower"); // port 5 expansion hub
-        flowerServo2 = hardwareMap.get(Servo.class, "flower2");
+        //flowerServo2 = hardwareMap.get(Servo.class, "flower2");
         
         colorSensor = hardwareMap.get(NormalizedColorSensor.class, "colorSensor");
         indicatorLight = hardwareMap.get(Servo.class, "color");
@@ -134,7 +134,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         imu.initialize(new IMU.Parameters(orientationOnRobot));
 
         flowerServo.setPosition(servoPos);
-        flowerServo2.setPosition(frontFlowerPos);
+        //flowerServo2.setPosition(frontFlowerPos);
 
         turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -272,11 +272,11 @@ public class BIOBUZZ_TELEOP extends OpMode {
             if (colorDetected == "YELLOW" && !gamepad2.x) {
                 transferMotor.setPower(0);
             } else if (colorDetected == "WHITE" && gamepad2.right_bumper) {
-                transferMotor.setPower(0.7);
+                transferMotor.setPower(1);
             } else if (gamepad2.x) {
                 transferMotor.setPower(1);
             } else if (gamepad2.b){
-                transferMotor.setPower(-0.7);
+                transferMotor.setPower(-1);
             }else{
                 transferMotor.setPower(0);
             }
@@ -300,7 +300,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         turretControl();
 
         flowerServo.setPosition(servoPos);
-        flowerServo2.setPosition(frontFlowerPos);
+        //flowerServo2.setPosition(frontFlowerPos);
 
         shooterControl();
 
@@ -364,15 +364,15 @@ public class BIOBUZZ_TELEOP extends OpMode {
         //remove top part if automated turret control is implemented
 
         if(gamepad2.right_stick_x > 0.1){
-            turretDeg += Math.pow(gamepad2.right_stick_x, 3) * 10;
+            turretDeg += Math.pow(gamepad2.right_stick_x,1) * 3;
         } else if (gamepad2.right_stick_x < -0.1){
-            turretDeg += Math.pow(gamepad2.right_stick_x, 3) * 10;
+            turretDeg += Math.pow(gamepad2.right_stick_x,1) * 3;
         } else if (gamepad2.dpad_left){
             turretDeg = 0;
         }
 
-        turretDeg = Math.max(-180, turretDeg);
-        turretDeg = Math.min(180, turretDeg);
+        turretDeg = Math.max(-160, turretDeg);
+        turretDeg = Math.min(160, turretDeg);
 
         turretMotor.setTargetPosition(degreesToTicks(turretDeg));
 
