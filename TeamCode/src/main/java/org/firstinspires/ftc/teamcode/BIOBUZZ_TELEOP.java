@@ -110,6 +110,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         transferMotor.setDirection(DcMotor.Direction.REVERSE);
 
         turretMotor.setDirection(DcMotorEx.Direction.FORWARD);
+        shooterMotor.setDirection(DcMotorEx.Direction.REVERSE);
 
         // ShooterPID sets the power itself, so the hub's built in velocity control stays off.
         // The encoder can still be read in this mode.
@@ -364,9 +365,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
         //remove top part if automated turret control is implemented
 
         if(gamepad2.right_stick_x > 0.1){
-            turretDeg += Math.pow(gamepad2.right_stick_x,1) * 3;
+            turretDeg += Math.pow(gamepad2.right_stick_x,3) * 10;
         } else if (gamepad2.right_stick_x < -0.1){
-            turretDeg += Math.pow(gamepad2.right_stick_x,1) * 3;
+            turretDeg += Math.pow(gamepad2.right_stick_x,3) * 10;
         } else if (gamepad2.dpad_left){
             turretDeg = 0;
         }
