@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.HelperFiles;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -35,6 +35,12 @@ public class AprilTag {
     private double roll = 0;
     private int percentFound = 0;
     private int clustersSeen = 0;
+    private boolean newFrame = false;
+    private double latency = 0;
+    private long lastFrameNanos = 0;
+
+    public static double TARGET_TIMEOUT = 0.5;
+    public static double MAX_LATENCY = 0.3;
 
     public AprilTag(HardwareMap hardwareMap, String webcamName) {
         aprilTag = new AprilTagProcessor.Builder()
@@ -52,10 +58,22 @@ public class AprilTag {
     }
 
     public void update() {
+        List<AprilTagDetection> detections = aprilTag.getFreshDetections();
+        long now = System.nanoTime();
+
+        if (detections == null) {
+            newFrame = false;
+            if ((now - lastFrameNanos) / 1e9 > TARGET_TIMEOUT) {
+                targetFound = false;
+            }
+            return;
+        }
+
+        newFrame = true;
+        lastFrameNanos = now;
         targetFound = false;
         clustersSeen = 0;
 
-        List<AprilTagDetection> detections = aprilTag.getDetections();
         AprilTagClusterDetection best = null;
 
         for (AprilTagDetection detection : detections) {
@@ -91,6 +109,11 @@ public class AprilTag {
         double forward = best.ftcPose.y + CAMERA_FORWARD_OFFSET;
         angleToHive = Math.toDegrees(Math.atan2(-right, forward));
         range = Math.hypot(right, forward);
+
+        latency = (now - best.frameAcquisitionNanoTime) / 1e9;
+        if (latency < 0 || latency > MAX_LATENCY) {
+            latency = 0;
+        }
     }
 
     private static Alliance allianceOf(AprilTagClusterDetection cluster) {
@@ -117,6 +140,10 @@ public class AprilTag {
     public int getPercentFound() { return percentFound; }
 
     public double getRoll() { return roll; }
+
+    public boolean isNewFrame() { return newFrame; }
+
+    public double getLatency() { return latency; }
 
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Hive clusters seen", clustersSeen);

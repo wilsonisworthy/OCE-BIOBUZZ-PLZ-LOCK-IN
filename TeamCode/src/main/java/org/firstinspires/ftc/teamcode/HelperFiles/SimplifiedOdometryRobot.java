@@ -4,7 +4,7 @@
     See the readme for a link to a video tutorial explaining the operation and limitations of the code.
  */
 
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.HelperFiles;
 
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
@@ -23,7 +23,7 @@ import java.util.List;
 
 public class SimplifiedOdometryRobot {
     // Adjust these numbers to suit your robot.
-    private final double ODOM_INCHES_PER_COUNT   = 0.001979;   //  GoBilda Odometry Pod (1/226.8)
+    private final double ODOM_INCHES_PER_COUNT   = 0.001979;   //  GoBilda 4-Bar (compact) Odometry Pod, 32mm wheel (1/505.3)
     private final boolean INVERT_DRIVE_ODOMETRY  = false;       //  When driving FORWARD, the odometry value MUST increase.  If it does not, flip the value of this constant.
     private final boolean INVERT_STRAFE_ODOMETRY = true;       //  When strafing to the LEFT, the odometry value MUST increase.  If it does not, flip the value of this constant.
 
@@ -93,15 +93,10 @@ public class SimplifiedOdometryRobot {
      */
     public void initialize(boolean showTelemetry)
     {
-        leftFrontDrive = myOpMode.hardwareMap.get(DcMotor.class, "Front Left Drive");
-        rightFrontDrive = myOpMode.hardwareMap.get(DcMotor.class, "Front Right Drive");
-        leftBackDrive = myOpMode.hardwareMap.get(DcMotor.class, "Back Left Drive");
-        rightBackDrive = myOpMode.hardwareMap.get(DcMotor.class, "Back Right Drive");
-
-        leftBackDrive.setDirection(DcMotor.Direction.REVERSE);
-        rightBackDrive.setDirection(DcMotor.Direction.FORWARD);
-        leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
-        rightFrontDrive.setDirection(DcMotor.Direction.FORWARD);
+        leftFrontDrive = setupDriveMotor("Front Left Drive", DcMotor.Direction.REVERSE);
+        rightFrontDrive = setupDriveMotor("Front Right Drive", DcMotor.Direction.FORWARD);
+        leftBackDrive = setupDriveMotor("Back Left Drive", DcMotor.Direction.REVERSE);
+        rightBackDrive = setupDriveMotor("Back Right Drive", DcMotor.Direction.FORWARD);
         imu = myOpMode.hardwareMap.get(IMU.class, "imu");
 
         //  Connect to the encoder channels using the name of that channel.
@@ -138,7 +133,7 @@ public class SimplifiedOdometryRobot {
         aMotor.setDirection(direction);
         aMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);  // Reset Encoders to zero
         aMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        aMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);  // Requires motor encoder cables to be hooked up.
+        aMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         return aMotor;
     }
 
@@ -243,6 +238,7 @@ public class SimplifiedOdometryRobot {
     public void turnTo(double headingDeg, double power, double holdTime) {
 
         yawController.reset(headingDeg, power);
+        holdTimer.reset();
         while (myOpMode.opModeIsActive() && readSensors()) {
 
             // implement desired axis powers
@@ -370,7 +366,7 @@ class ProportionalControl {
         this.accelLimit = accelLimit;
         this.defaultOutputLimit = outputLimit;
         this.liveOutputLimit = outputLimit;
-        this.tolerance = tolerance + 10;
+        this.tolerance = tolerance;
         this.deadband = deadband;
         this.circular = circular;
         reset(0.0);

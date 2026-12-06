@@ -7,7 +7,9 @@ The code is in two files:
 - `AprilTag.java` finds your team's hive with the camera. It reports the angle to the hive, whether the hive is UP or DOWN, and which alliance it belongs to.
 - `turretControl()` in `BIOBUZZ_TELEOP.java` aims the turret at the hive using a PID.
 
-Set `automatic` to `false` to go back to the old manual control: gamepad 2's right stick turns the turret, and D-pad left sends it back to 0°. You can switch in Dashboard while the robot runs. If auto aim misbehaves during a test, switch it off.
+When `automatic` is `true`, the turret locks onto your team's hive whenever the camera sees it. When it can't see the hive, the driver controls the turret: gamepad 2's right stick turns it, and D-pad left sends it to the middle of its range, halfway between `TURRET_MIN` and `TURRET_MAX`. Gamepad 2's left stick turns the turret at any time, even while it's locked on.
+
+Set `automatic` to `false` to turn lock-on off completely, so the driver always controls the turret. You can switch in Dashboard while the robot runs. If lock-on misbehaves during a test, switch it off.
 
 ## Settings
 
@@ -15,24 +17,27 @@ The settings are at the top of `BIOBUZZ_TELEOP.java`. You can change them live i
 
 | Setting | Default | What it does |
 |---------|---------|--------------|
-| `automatic` | `true` | `true` aims at the hive by itself, `false` uses the gamepad 2 stick |
-| `team` | `RED` | Which alliance's hive to aim at. Pick it during Init of `BIOBUZZ AUTO`: X = BLUE, B = RED |
+| `automatic` | `true` | `true` locks onto the hive when the camera sees it, and the driver controls the turret otherwise. `false` means the driver always controls it |
+| `team` | `RED` | Which alliance's hive to aim at. Not in Dashboard. Run the `TEAM SELECT` OpMode and press X = BLUE, B = RED |
 | `CAMERA_ON_TURRET` | `true` | `true` if the camera spins with the turret, `false` if it's bolted to the robot body |
-| `TURRET_SIGN` | `1` | `1` or `-1`. Flips which way the turret turns to face the hive |
-| `TURRET_LIMIT` | `180` | Farthest the turret may turn either way, in degrees |
-| `WRAP_MARGIN` | `10` | How far past the limit the hive can be before the turret spins the long way around |
+| `TURRET_SIGN` | `-1` | `1` or `-1`. Flips which way the turret turns to face the hive |
+| `TURRET_MIN` | `-160` | Farthest the turret may turn to the negative side, in degrees from where it faced at Init |
+| `TURRET_MAX` | `160` | Farthest the turret may turn to the positive side, in degrees from where it faced at Init |
+| `WRAP_MARGIN` | `5` | How far past the limit the hive can be before the turret spins the long way around |
 | `TURRET_kP` | `0.02` | Power per degree of error |
-| `TURRET_kD` | `0.0005` | Brakes the turret as it moves faster, so it doesn't overshoot |
-| `TURRET_kS` | `0.05` | Minimum power that gets the turret moving |
+| `TURRET_kD` | `0.0005` | Brakes the turret when it moves faster than it should, so it doesn't overshoot |
+| `TURRET_kS` | `0.05` | Extra power that gets the turret moving against friction |
+| `TURRET_kS_RAMP` | `2` | Degrees of error over which `TURRET_kS` fades in. Bigger is gentler near the target |
+| `TURRET_kV` | `0.0015` | Power per degree per second of stick speed, so the turret keeps up with the stick |
 | `TURRET_MAX_POWER` | `0.8` | Most power the turret can use |
-| `TURRET_TOLERANCE` | `1` | Degrees from the target that count as close enough |
+| `TURRET_STICK_SPEED` | `200` | Turret speed in degrees per second with the stick pushed all the way |
+| `TURRET_AIM_SMOOTHING` | `0.5` | How much each new camera frame moves the aim. `1` = no smoothing, lower = smoother but slower to react |
 
 **Dashboard changes are lost when the robot restarts.** Copy your final values into `BIOBUZZ_TELEOP.java` and redeploy.
 
 ## Before you start
 
 - Put the robot on blocks, with nothing near the turret.
-- Make sure the turret's wires can handle a full 180° each way. If they can't, lower `TURRET_LIMIT` before you run anything.
 - Be ready to press Stop on the Driver Station.
 - **Face the turret straight forward before you press Init.** The encoder resets at Init, so wherever the turret points then becomes 0°.
 
@@ -46,18 +51,31 @@ hive = new AprilTag(hardwareMap, "Webcam 1");
 
 ## Step 2: Check the turret's degrees
 
-1. In Dashboard, set `TURRET_MAX_POWER` to `0` so the turret can't move by itself.
-2. Start the TeleOp and turn the turret a quarter turn to the left by hand.
-3. `Turret Current Deg` should read about 90 (or -90). If it's far off, fix `TURRET_TICKS_PER_REV`. It should be the encoder ticks for one full turn of the turret, not of the motor.
+Do this with the hive out of the camera's view, so the gamepad controls the turret.
+
+1. Start the TeleOp and use gamepad 2's right stick to turn the turret a quarter turn.
+2. `Turret Current Deg` should read about 90 (or -90). If it's far off, fix `TURRET_TICKS_PER_REV`. It should be the encoder ticks for one full turn of the turret, not of the motor.
+
+## Step 2b: Set the turret's range
+
+The wiring lets the turret turn farther one way than the other, so the two limits don't have to be equal.
+
+1. With the hive still out of view, turn the turret slowly with the right stick toward one end of its safe range. Stop before the wires pull tight.
+2. Write down `Turret Current Deg`. Do the same for the other end.
+3. Set `TURRET_MAX` to the larger number and `TURRET_MIN` to the smaller one.
+
+The stick won't go past the limits already set, which start at -180 and 180. If the wires can't reach those, stop where it's safe.
+
+D-pad left sends the turret to the middle of this range, halfway between `TURRET_MIN` and `TURRET_MAX`.
 
 ## Step 3: Check the motor direction
 
 **If you skip this step, the turret can spin until it hits its limit.**
 
 1. Set `TURRET_MAX_POWER` to `0.2`.
-2. Keep the hive out of the camera's view. Until the camera sees the hive, the turret holds at 0°.
-3. Gently push the turret about 20° to one side.
-4. It should pull itself back to 0°. If it speeds up away from 0° instead, press Stop right away and change this line in `init()` from `FORWARD` to `REVERSE`:
+2. Start with the hive out of view, then bring it into view about 20° off to one side, so the turret locks on.
+3. Watch `Turret Target Deg` and `Turret Current Deg`. The current angle should move toward the target, even if the turret turns away from the hive. A wrong turn direction gets fixed in Step 6.
+4. If the current angle moves away from the target instead, press Stop right away and change this line in `init()` from `FORWARD` to `REVERSE`:
    ```java
    turretMotor.setDirection(DcMotorEx.Direction.FORWARD);
    ```
@@ -103,25 +121,36 @@ Telemetry only shows your own team's hive. Set `team` to the other alliance to c
 
 Raise `TURRET_MAX_POWER` back to `0.8`. Then move the hive, or turn the robot, and watch how the turret follows.
 
-1. **`TURRET_kS`:** if the turret stops a few degrees short and stays there, raise it in steps of `0.02`. If it buzzes back and forth when it's on target, lower it.
+The same controller runs the turret all the time: locked on, moved with the stick, or holding still. There's no mode switching, so tuning it once fixes all three.
+
+1. **`TURRET_kS`:** if the turret stops a few degrees short and stays there, raise it in steps of `0.02`. If it buzzes when it's on target, lower it or raise `TURRET_kS_RAMP`.
 2. **`TURRET_kP`:** raise it until the turret moves quickly, then stop once it starts to overshoot.
 3. **`TURRET_kD`:** if it overshoots and wobbles, raise it in small steps until it settles cleanly.
+4. **`TURRET_kV`:** push the stick halfway and hold it. If the turret falls behind and keeps moving after you let go, raise it. If it surges ahead, lower it.
+5. **`TURRET_AIM_SMOOTHING`:** if the turret shivers while locked on a still hive, lower it toward `0.3`. If it's slow to follow when the robot turns, raise it toward `1`.
 
-In the Graph panel, select `Turret Target Deg:` and `Turret Current Deg:` to watch the two lines line up.
+Telemetry no longer shows `Turret Target Deg`. To graph it while tuning, add this line back next to the other telemetry in `loop()`:
+
+```java
+telemetry.addData("Turret Target Deg: ", turretDeg);
+```
 
 ## Step 8: Test the 360
 
 1. Turn the robot slowly in place, so the hive moves toward the back of the robot.
-2. The turret should follow until it reaches `TURRET_LIMIT` and wait there.
+2. The turret should follow until it reaches `TURRET_MIN` or `TURRET_MAX` and wait there.
 3. Once the hive is `WRAP_MARGIN` past the limit, the turret should spin the long way around and pick the hive up from the other side.
+
+The camera loses the hive during the spin, so the driver code finishes the move to the last target, and the turret locks on again when the hive comes back into view.
 
 If it spins back and forth when the hive is right behind the robot, raise `WRAP_MARGIN`.
 
 ## Things to know
 
-- **Before the camera first sees the hive**, the turret faces forward.
-- **When the camera loses the hive**, the turret keeps aiming using the IMU. That stays right while the robot turns in place. It drifts if the robot drives a long way without seeing the hive, and fixes itself as soon as the camera sees the hive again.
-- **Gamepad 1 A** still resets the IMU. The turret's aim adjusts to match, so pressing it doesn't throw off the aim.
+- **The turret only locks on while the camera sees your team's hive.** Every loop it doesn't, gamepad 2's right stick controls the turret, the same as with `automatic` set to `false`.
+- **When the camera loses the hive**, the turret finishes moving to the last place it aimed and stays there until the driver moves it.
+- **Gamepad 2's left stick always wins.** Pushing it left or right turns the turret even while it's locked on. Let go, and the turret locks back onto the hive if the camera still sees it.
+- **Gamepad 2's right stick only works while the turret isn't locked on.**
 
 ## Troubleshooting
 
@@ -147,9 +176,14 @@ Fill this in once the turret is tuned, and copy the values into the code.
 | `CAMERA_RIGHT_OFFSET` | |
 | `CAMERA_FORWARD_OFFSET` | |
 | `TURRET_SIGN` | |
-| `TURRET_LIMIT` | |
+| `TURRET_MIN` | |
+| `TURRET_MAX` | |
 | `WRAP_MARGIN` | |
 | `TURRET_kP` | |
 | `TURRET_kD` | |
 | `TURRET_kS` | |
+| `TURRET_kS_RAMP` | |
+| `TURRET_kV` | |
 | `TURRET_MAX_POWER` | |
+| `TURRET_STICK_SPEED` | |
+| `TURRET_AIM_SMOOTHING` | |
