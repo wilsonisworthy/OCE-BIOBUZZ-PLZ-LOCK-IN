@@ -20,15 +20,18 @@ The settings are at the top of `BIOBUZZ_TELEOP.java`. You can change them live i
 | `automatic` | `true` | `true` locks onto the hive when the camera sees it, and the driver controls the turret otherwise. `false` means the driver always controls it |
 | `team` | `RED` | Which alliance's hive to aim at. Not in Dashboard. Run the `TEAM SELECT` OpMode and press X = BLUE, B = RED |
 | `CAMERA_ON_TURRET` | `true` | `true` if the camera spins with the turret, `false` if it's bolted to the robot body |
-| `TURRET_SIGN` | `1` | `1` or `-1`. Flips which way the turret turns to face the hive |
-| `TURRET_MIN` | `-180` | Farthest the turret may turn to the negative side, in degrees from where it faced at Init |
-| `TURRET_MAX` | `180` | Farthest the turret may turn to the positive side, in degrees from where it faced at Init |
-| `WRAP_MARGIN` | `10` | How far past the limit the hive can be before the turret spins the long way around |
+| `TURRET_SIGN` | `-1` | `1` or `-1`. Flips which way the turret turns to face the hive |
+| `TURRET_MIN` | `-160` | Farthest the turret may turn to the negative side, in degrees from where it faced at Init |
+| `TURRET_MAX` | `160` | Farthest the turret may turn to the positive side, in degrees from where it faced at Init |
+| `WRAP_MARGIN` | `5` | How far past the limit the hive can be before the turret spins the long way around |
 | `TURRET_kP` | `0.02` | Power per degree of error |
-| `TURRET_kD` | `0.0005` | Brakes the turret as it moves faster, so it doesn't overshoot |
-| `TURRET_kS` | `0.05` | Minimum power that gets the turret moving |
+| `TURRET_kD` | `0.0005` | Brakes the turret when it moves faster than it should, so it doesn't overshoot |
+| `TURRET_kS` | `0.05` | Extra power that gets the turret moving against friction |
+| `TURRET_kS_RAMP` | `2` | Degrees of error over which `TURRET_kS` fades in. Bigger is gentler near the target |
+| `TURRET_kV` | `0.0015` | Power per degree per second of stick speed, so the turret keeps up with the stick |
 | `TURRET_MAX_POWER` | `0.8` | Most power the turret can use |
-| `TURRET_TOLERANCE` | `1` | Degrees from the target that count as close enough |
+| `TURRET_STICK_SPEED` | `200` | Turret speed in degrees per second with the stick pushed all the way |
+| `TURRET_AIM_SMOOTHING` | `0.5` | How much each new camera frame moves the aim. `1` = no smoothing, lower = smoother but slower to react |
 
 **Dashboard changes are lost when the robot restarts.** Copy your final values into `BIOBUZZ_TELEOP.java` and redeploy.
 
@@ -118,11 +121,19 @@ Telemetry only shows your own team's hive. Set `team` to the other alliance to c
 
 Raise `TURRET_MAX_POWER` back to `0.8`. Then move the hive, or turn the robot, and watch how the turret follows.
 
-1. **`TURRET_kS`:** if the turret stops a few degrees short and stays there, raise it in steps of `0.02`. If it buzzes back and forth when it's on target, lower it.
+The same controller runs the turret all the time: locked on, moved with the stick, or holding still. There's no mode switching, so tuning it once fixes all three.
+
+1. **`TURRET_kS`:** if the turret stops a few degrees short and stays there, raise it in steps of `0.02`. If it buzzes when it's on target, lower it or raise `TURRET_kS_RAMP`.
 2. **`TURRET_kP`:** raise it until the turret moves quickly, then stop once it starts to overshoot.
 3. **`TURRET_kD`:** if it overshoots and wobbles, raise it in small steps until it settles cleanly.
+4. **`TURRET_kV`:** push the stick halfway and hold it. If the turret falls behind and keeps moving after you let go, raise it. If it surges ahead, lower it.
+5. **`TURRET_AIM_SMOOTHING`:** if the turret shivers while locked on a still hive, lower it toward `0.3`. If it's slow to follow when the robot turns, raise it toward `1`.
 
-In the Graph panel, select `Turret Target Deg:` and `Turret Current Deg:` to watch the two lines line up.
+Telemetry no longer shows `Turret Target Deg`. To graph it while tuning, add this line back next to the other telemetry in `loop()`:
+
+```java
+telemetry.addData("Turret Target Deg: ", turretDeg);
+```
 
 ## Step 8: Test the 360
 
@@ -171,4 +182,8 @@ Fill this in once the turret is tuned, and copy the values into the code.
 | `TURRET_kP` | |
 | `TURRET_kD` | |
 | `TURRET_kS` | |
+| `TURRET_kS_RAMP` | |
+| `TURRET_kV` | |
 | `TURRET_MAX_POWER` | |
+| `TURRET_STICK_SPEED` | |
+| `TURRET_AIM_SMOOTHING` | |
