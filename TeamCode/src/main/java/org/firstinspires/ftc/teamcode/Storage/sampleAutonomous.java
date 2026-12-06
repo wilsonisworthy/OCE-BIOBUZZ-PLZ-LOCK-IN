@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.NormalizedColorSensor;
 import com.qualcomm.robotcore.hardware.Servo;
 
-import org.firstinspires.ftc.teamcode.ShooterPID;
+import org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID;
 
 @Disabled
 @Autonomous(name="SampleAutonomous", group = "AUTO")

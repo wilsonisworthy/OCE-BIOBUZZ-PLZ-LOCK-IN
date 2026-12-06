@@ -10,6 +10,8 @@ package org.firstinspires.ftc.teamcode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
+import org.firstinspires.ftc.teamcode.HelperFiles.SimplifiedOdometryRobot;
+
 /*
  * This OpMode illustrates an autonomous opmode using simple Odometry
  * All robot functions are performed by an external "Robot" class that manages all hardware interactions.
@@ -28,51 +30,17 @@ public class BIOBUZZ_AUTO extends LinearOpMode
         // Initialize the robot hardware & Turn on telemetry
         robot.initialize(true);
 
-        AprilTag hive = null;
-        try {
-            hive = new AprilTag(hardwareMap, "Webcam 1");
-        } catch (Exception e) {
-            hive = null;
-        }
+        // Wait for driver to press start
+        telemetry.addData(">", "Touch Play to run Auto");
+        telemetry.update();
 
-        while (opModeInInit()) {
-            if (gamepad1.x || gamepad2.x) {
-                BIOBUZZ_TELEOP.team = AprilTag.Alliance.BLUE;
-            } else if (gamepad1.b || gamepad2.b) {
-                BIOBUZZ_TELEOP.team = AprilTag.Alliance.RED;
-            }
-
-            telemetry.addData("TEAM", BIOBUZZ_TELEOP.team);
-            telemetry.addData("Change", "X = BLUE, B = RED");
-
-            if (hive != null) {
-                hive.setAllianceFilter(BIOBUZZ_TELEOP.team);
-                hive.update();
-                if (hive.hasTarget()) {
-                    telemetry.addData("Hive", "%s (%s)", hive.getHiveName(), hive.getPosition());
-                } else {
-                    telemetry.addData("Hive", "not seen");
-                }
-            } else {
-                telemetry.addData("Hive", "camera not found");
-            }
-
-            telemetry.addData(">", "Touch Play to run Auto");
-            telemetry.update();
-        }
-
-        if (hive != null) {
-            hive.close();
-        }
+        waitForStart();
 
         robot.resetHeading();  // Reset heading to set a baseline for Auto
 
         // Run Auto if stop was not pressed.
         if (opModeIsActive())
         {
-            // Note, this example takes more than 30 seconds to execute, so turn OFF the auto timer.
-
-            // Drive a large rectangle, turning at each corner
             robot.drive(12, 0.70, 0.25); //0.25
             sleep(2000);
         }

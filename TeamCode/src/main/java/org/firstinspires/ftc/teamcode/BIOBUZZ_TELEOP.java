@@ -1,9 +1,12 @@
 package org.firstinspires.ftc.teamcode;
 
-import static org.firstinspires.ftc.teamcode.ShooterPID.kD;
-import static org.firstinspires.ftc.teamcode.ShooterPID.kF;
-import static org.firstinspires.ftc.teamcode.ShooterPID.kI;
-import static org.firstinspires.ftc.teamcode.ShooterPID.kP;
+import static org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID.kD;
+import static org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID.kF;
+import static org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID.kI;
+import static org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID.kP;
+import org.firstinspires.ftc.teamcode.HelperFiles.AprilTag;
+import org.firstinspires.ftc.teamcode.HelperFiles.MatchSetup;
+import org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -54,11 +57,11 @@ public class BIOBUZZ_TELEOP extends OpMode {
     double turretDeg = 0;
     double currentTurretDeg = 0;
 
-    public static boolean automatic = false; //driver control
-    public static AprilTag.Alliance team = AprilTag.Alliance.RED;
+    public static boolean automatic = true;
     public static boolean CAMERA_ON_TURRET = true;
     public static double TURRET_SIGN = 1;
-    public static double TURRET_LIMIT = 180;
+    public static double TURRET_MIN = -180;
+    public static double TURRET_MAX = 180;
     public static double WRAP_MARGIN = 10;
 
     public static double TURRET_kP = 0.02;
@@ -68,8 +71,6 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static double TURRET_TOLERANCE = 1;
 
     AprilTag hive;
-    boolean hiveEverSeen = false;
-    double hiveFieldHeading = 0;
     Boolean turretWasAutomatic = null;
 
     ShooterPID shooterPID = new ShooterPID();
@@ -110,6 +111,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         transferMotor.setDirection(DcMotor.Direction.REVERSE);
 
         turretMotor.setDirection(DcMotorEx.Direction.FORWARD);
+        shooterMotor.setDirection(DcMotorEx.Direction.REVERSE);
 
         // ShooterPID sets the power itself, so the hub's built in velocity control stays off.
         // The encoder can still be read in this mode.
@@ -308,24 +310,13 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
     public void turretControl(){
         currentTurretDeg = turretMotor.getCurrentPosition() * 360.0 / TURRET_TICKS_PER_REV;
-        double robotYaw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
 
-        hive.setAllianceFilter(team);
+        hive.setAllianceFilter(MatchSetup.team);
         hive.update();
 
-        if (hive.hasTarget()) {
-            double hiveFromRobot = hive.getAngleToHive();
-            if (CAMERA_ON_TURRET) {
-                hiveFromRobot += TURRET_SIGN * currentTurretDeg;
-            }
-            hiveFieldHeading = robotYaw + hiveFromRobot;
-            hiveEverSeen = true;
-        }
+        boolean leftStickTurret = Math.abs(gamepad2.left_stick_x) > 0.1;
 
-        if (!automatic) {
-            if (gamepad1.a) {
-                hiveFieldHeading -= robotYaw;
-            }
+        if (!automatic || !hive.hasTarget() || leftStickTurret) {
             manualTurretControl();
             return;
         }
@@ -335,16 +326,11 @@ public class BIOBUZZ_TELEOP extends OpMode {
             turretWasAutomatic = true;
         }
 
-        if (hiveEverSeen) {
-            double hiveFromRobot = AngleUnit.normalizeDegrees(hiveFieldHeading - robotYaw);
-            turretDeg = pickTurretTarget(TURRET_SIGN * hiveFromRobot);
-        } else {
-            turretDeg = 0;
+        double hiveFromRobot = hive.getAngleToHive();
+        if (CAMERA_ON_TURRET) {
+            hiveFromRobot += TURRET_SIGN * currentTurretDeg;
         }
-
-        if (gamepad1.a) {
-            hiveFieldHeading -= robotYaw;
-        }
+        turretDeg = pickTurretTarget(TURRET_SIGN * AngleUnit.normalizeDegrees(hiveFromRobot));
 
         double error = turretDeg - currentTurretDeg;
         double speed = turretMotor.getVelocity() * 360.0 / TURRET_TICKS_PER_REV;
@@ -363,16 +349,18 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
         //remove top part if automated turret control is implemented
 
-        if(gamepad2.right_stick_x > 0.1){
+        if (Math.abs(gamepad2.left_stick_x) > 0.1) {
+            turretDeg += Math.pow(gamepad2.left_stick_x, 3) * 10;
+        } else if(gamepad2.right_stick_x > 0.1){
             turretDeg += Math.pow(gamepad2.right_stick_x, 3) * 10;
         } else if (gamepad2.right_stick_x < -0.1){
             turretDeg += Math.pow(gamepad2.right_stick_x, 3) * 10;
         } else if (gamepad2.dpad_left){
-            turretDeg = 0;
+            turretDeg = (TURRET_MIN + TURRET_MAX) / 2;
         }
 
-        turretDeg = Math.max(-180, turretDeg);
-        turretDeg = Math.min(180, turretDeg);
+        turretDeg = Math.max(TURRET_MIN, turretDeg);
+        turretDeg = Math.min(TURRET_MAX, turretDeg);
 
         turretMotor.setTargetPosition(degreesToTicks(turretDeg));
 
@@ -387,7 +375,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
     private double pickTurretTarget(double target) {
         double best = Double.NaN;
         for (double option : new double[]{target - 360, target, target + 360}) {
-            if (Math.abs(option) <= TURRET_LIMIT + WRAP_MARGIN) {
+            if (option >= TURRET_MIN - WRAP_MARGIN && option <= TURRET_MAX + WRAP_MARGIN) {
                 if (Double.isNaN(best) || Math.abs(option - currentTurretDeg) < Math.abs(best - currentTurretDeg)) {
                     best = option;
                 }
@@ -396,7 +384,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         if (Double.isNaN(best)) {
             best = target;
         }
-        return Math.max(-TURRET_LIMIT, Math.min(TURRET_LIMIT, best));
+        return Math.max(TURRET_MIN, Math.min(TURRET_MAX, best));
     }
 
     public void shooterControl(){
