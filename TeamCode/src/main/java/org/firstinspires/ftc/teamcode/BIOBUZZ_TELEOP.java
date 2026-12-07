@@ -61,9 +61,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static boolean automatic = true;
     public static boolean CAMERA_ON_TURRET = true;
     public static double TURRET_SIGN = -1;
-    public static double TURRET_MIN = -160;
-    public static double TURRET_MAX = 160;
-    public static double WRAP_MARGIN = 5;
+    public static double TURRET_MIN = -70;
+    public static double TURRET_MAX = 170;
+    public static double WRAP_MARGIN = 10;
 
     public static double TURRET_kP = 0.02;
     public static double TURRET_kD = 0.0005;
@@ -133,7 +133,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         imu = hardwareMap.get(IMU.class, "imu");
         // This needs to be changed to match the orientation on your robot
         RevHubOrientationOnRobot.LogoFacingDirection logoDirection =
-                RevHubOrientationOnRobot.LogoFacingDirection.RIGHT;
+                RevHubOrientationOnRobot.LogoFacingDirection.FORWARD;
         RevHubOrientationOnRobot.UsbFacingDirection usbDirection =
                 RevHubOrientationOnRobot.UsbFacingDirection.UP;
 
@@ -282,7 +282,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
             if (colorDetected == "YELLOW" && !gamepad2.x) {
                 transferMotor.setPower(0);
             } else if (colorDetected == "WHITE" && gamepad2.right_bumper) {
-                transferMotor.setPower(1);
+                transferMotor.setPower(0.3);
             } else if (gamepad2.x) {
                 transferMotor.setPower(1);
             } else if (gamepad2.b){
@@ -402,7 +402,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
     public void shooterControl(){
         if (gamepad2.dpad_right){
-            shooterTargetRPM = 2600;
+            shooterTargetRPM = 2750;
         }
 
         if (gamepad2.dpadUpWasPressed()){
