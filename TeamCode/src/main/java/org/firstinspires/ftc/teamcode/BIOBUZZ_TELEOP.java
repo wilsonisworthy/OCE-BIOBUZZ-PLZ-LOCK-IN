@@ -5,6 +5,7 @@ import static org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID.kF;
 import static org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID.kI;
 import static org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID.kP;
 import org.firstinspires.ftc.teamcode.HelperFiles.AprilTag;
+import org.firstinspires.ftc.teamcode.HelperFiles.HiveTracker;
 import org.firstinspires.ftc.teamcode.HelperFiles.MatchSetup;
 import org.firstinspires.ftc.teamcode.HelperFiles.ShooterPID;
 
@@ -72,12 +73,11 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static double TURRET_kV = 0.0015;
     public static double TURRET_MAX_POWER = 0.8;
     public static double TURRET_STICK_SPEED = 200;
-    public static double TURRET_AIM_SMOOTHING = 0.5;
+    public static boolean SHOW_TRACKING = false;
 
     AprilTag hive;
+    HiveTracker tracker;
     ElapsedTime turretTimer = new ElapsedTime();
-    ElapsedTime aimTimer = new ElapsedTime();
-    double smoothedAim = Double.NaN;
 
     ShooterPID shooterPID = new ShooterPID();
 
@@ -150,6 +150,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         turretMotor.setPower(0);
 
         hive = new AprilTag(hardwareMap, "Webcam 1");
+        tracker = new HiveTracker(hardwareMap, imu);
     }
 
     @Override
@@ -174,9 +175,13 @@ public class BIOBUZZ_TELEOP extends OpMode {
         telemetry.addData("Shooter Target RPM: ", shooterTargetRPM);
         telemetry.addData("Shooter RPM: ", shooterRPM);
         telemetry.addData("Turret Current Deg: ", currentTurretDeg);
-        telemetry.addData("Hive Seen", hive.hasTarget() ? hive.getHiveName() : "no");
+        telemetry.addData("Hive Seen", hive.hasTarget() ? hive.getHiveName()
+                : tracker.isHiveKnown() ? "remembered" : "no");
         if (hive.hasTarget()) {
             telemetry.addData("Hive Angle", "%.1f deg", hive.getAngleToHive());
+        }
+        if (SHOW_TRACKING) {
+            tracker.addTelemetry(telemetry);
         }
         telemetry.update();
 
@@ -202,6 +207,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
         if (gamepad1.a) {
             imu.resetYaw();
+            tracker.yawWasReset();
         }
     }
 
@@ -323,15 +329,32 @@ public class BIOBUZZ_TELEOP extends OpMode {
         currentTurretDeg = turretMotor.getCurrentPosition() * 360.0 / TURRET_TICKS_PER_REV;
         double speed = turretMotor.getVelocity() * 360.0 / TURRET_TICKS_PER_REV;
 
+        tracker.update();
         hive.setAllianceFilter(MatchSetup.team);
         hive.update();
 
-        boolean lockedOn = automatic && hive.hasTarget();
+        if (hive.hasTarget() && hive.isNewFrame()) {
+            double turretAtFrame = currentTurretDeg - speed * hive.getLatency();
+            double hiveFromRobot = hive.getAngleToHive();
+            if (CAMERA_ON_TURRET) {
+                hiveFromRobot += TURRET_SIGN * turretAtFrame;
+            }
+            tracker.seeHive(hiveFromRobot, hive.getRange(), hive.getLatency());
+        }
+
+        boolean leftStick = Math.abs(gamepad2.left_stick_x) > 0.1;
+        boolean rightStick = Math.abs(gamepad2.right_stick_x) > 0.1;
+
+        if (rightStick && !leftStick && !hive.hasTarget()) {
+            tracker.forgetHive();
+        }
+
+        boolean aiming = automatic && tracker.isHiveKnown();
 
         double stick = 0;
-        if (Math.abs(gamepad2.left_stick_x) > 0.1) {
+        if (leftStick) {
             stick = gamepad2.left_stick_x;
-        } else if (!lockedOn && Math.abs(gamepad2.right_stick_x) > 0.1) {
+        } else if (rightStick && !aiming) {
             stick = gamepad2.right_stick_x;
         }
 
@@ -339,10 +362,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
         if (stick != 0) {
             targetSpeed = Math.pow(stick, 3) * TURRET_STICK_SPEED;
             turretDeg += targetSpeed * dt;
-        } else if (lockedOn) {
-            if (hive.isNewFrame()) {
-                aimAtHive(speed);
-            }
+        } else if (aiming) {
+            turretDeg = pickTurretTarget(TURRET_SIGN * tracker.getAngleToHive());
+            targetSpeed = -TURRET_SIGN * tracker.getYawRate();
         } else if (gamepad2.dpad_left) {
             turretDeg = (TURRET_MIN + TURRET_MAX) / 2;
         }
@@ -363,26 +385,6 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
         power = Math.max(-TURRET_MAX_POWER, Math.min(TURRET_MAX_POWER, power));
         turretMotor.setPower(power);
-    }
-
-    private void aimAtHive(double speed) {
-        double turretAtFrame = currentTurretDeg - speed * hive.getLatency();
-
-        double hiveFromRobot = hive.getAngleToHive();
-        if (CAMERA_ON_TURRET) {
-            hiveFromRobot += TURRET_SIGN * turretAtFrame;
-        }
-        double newAim = TURRET_SIGN * AngleUnit.normalizeDegrees(hiveFromRobot);
-
-        if (Double.isNaN(smoothedAim) || aimTimer.seconds() > 0.5) {
-            smoothedAim = newAim;
-        } else {
-            smoothedAim = AngleUnit.normalizeDegrees(
-                    smoothedAim + TURRET_AIM_SMOOTHING * AngleUnit.normalizeDegrees(newAim - smoothedAim));
-        }
-        aimTimer.reset();
-
-        turretDeg = pickTurretTarget(smoothedAim);
     }
 
     private double pickTurretTarget(double target) {

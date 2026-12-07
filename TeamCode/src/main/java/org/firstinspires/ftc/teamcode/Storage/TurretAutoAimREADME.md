@@ -2,12 +2,24 @@
 
 What to check and tune before the turret aims itself at the hive. Do the steps in order. The early ones keep the turret from spinning out of control.
 
-The code is in two files:
+The code is in three files:
 
 - `AprilTag.java` finds your team's hive with the camera. It reports the angle to the hive, whether the hive is UP or DOWN, and which alliance it belongs to.
+- `HiveTracker.java` tracks where the robot is on the field with the odometry pods and the IMU, and remembers where the hive is.
 - `turretControl()` in `BIOBUZZ_TELEOP.java` aims the turret at the hive using a PID.
 
-When `automatic` is `true`, the turret locks onto your team's hive whenever the camera sees it. When it can't see the hive, the driver controls the turret: gamepad 2's right stick turns it, and D-pad left sends it to the middle of its range, halfway between `TURRET_MIN` and `TURRET_MAX`. Gamepad 2's left stick turns the turret at any time, even while it's locked on.
+When `automatic` is `true` and the camera sees your hive, the robot saves where the hive is on the field. From then on, the turret aims at that spot every loop, even when the camera can't see the hive, so it keeps aiming while you drive and turn. Each new camera sighting corrects the saved spot.
+
+Gamepad 2 controls:
+
+| Control | What it does |
+|---------|--------------|
+| Left stick | Always turns the turret, even while it's aiming. Let go and it goes back to aiming |
+| Right stick, camera sees the hive | Nothing. The camera is in charge |
+| Right stick, camera doesn't see the hive | Forgets the saved hive spot and turns the turret by hand. Use it when the aim is wrong, or after you switch sides of the field |
+| D-pad left | Sends the turret to the middle of its range, when it isn't aiming |
+
+After the right stick forgets the hive, the turret stays under the driver's control until the camera sees the hive again.
 
 Set `automatic` to `false` to turn lock-on off completely, so the driver always controls the turret. You can switch in Dashboard while the robot runs. If lock-on misbehaves during a test, switch it off.
 
@@ -20,10 +32,10 @@ The settings are at the top of `BIOBUZZ_TELEOP.java`. You can change them live i
 | `automatic` | `true` | `true` locks onto the hive when the camera sees it, and the driver controls the turret otherwise. `false` means the driver always controls it |
 | `team` | `RED` | Which alliance's hive to aim at. Not in Dashboard. Run the `TEAM SELECT` OpMode and press X = BLUE, B = RED |
 | `CAMERA_ON_TURRET` | `true` | `true` if the camera spins with the turret, `false` if it's bolted to the robot body |
-| `TURRET_SIGN` | `-1` | `1` or `-1`. Flips which way the turret turns to face the hive |
-| `TURRET_MIN` | `-160` | Farthest the turret may turn to the negative side, in degrees from where it faced at Init |
-| `TURRET_MAX` | `160` | Farthest the turret may turn to the positive side, in degrees from where it faced at Init |
-| `WRAP_MARGIN` | `5` | How far past the limit the hive can be before the turret spins the long way around |
+| `TURRET_SIGN` | `1` | `1` or `-1`. Flips which way the turret turns to face the hive. See `TurretSignREADME.md` |
+| `TURRET_MIN` | `-70` | Farthest the turret may turn to the negative side, in degrees from where it faced at Init |
+| `TURRET_MAX` | `170` | Farthest the turret may turn to the positive side, in degrees from where it faced at Init |
+| `WRAP_MARGIN` | `10` | How far past the limit the hive can be before the turret spins the long way around |
 | `TURRET_kP` | `0.02` | Power per degree of error |
 | `TURRET_kD` | `0.0005` | Brakes the turret when it moves faster than it should, so it doesn't overshoot |
 | `TURRET_kS` | `0.05` | Extra power that gets the turret moving against friction |
@@ -31,7 +43,21 @@ The settings are at the top of `BIOBUZZ_TELEOP.java`. You can change them live i
 | `TURRET_kV` | `0.0015` | Power per degree per second of stick speed, so the turret keeps up with the stick |
 | `TURRET_MAX_POWER` | `0.8` | Most power the turret can use |
 | `TURRET_STICK_SPEED` | `200` | Turret speed in degrees per second with the stick pushed all the way |
-| `TURRET_AIM_SMOOTHING` | `0.5` | How much each new camera frame moves the aim. `1` = no smoothing, lower = smoother but slower to react |
+| `SHOW_TRACKING` | `false` | `true` adds robot position and hive position lines to telemetry, for setting up `HiveTracker` |
+
+`HiveTracker` settings are in Dashboard under `HiveTracker`:
+
+| Setting | Default | What it does |
+|---------|---------|--------------|
+| `ODOM_INCHES_PER_COUNT` | `0.001979` | goBILDA 4-Bar (compact) pod, 32mm wheel |
+| `INVERT_DRIVE_ODOMETRY` | `false` | Flip if Robot X goes down when driving forward |
+| `INVERT_STRAFE_ODOMETRY` | `true` | Flip if Robot Y goes down when strafing left |
+| `DRIVE_POD_LEFT_OFFSET` | `0` | Inches the forward/back pod sits left of the robot's center (negative = right) |
+| `STRAFE_POD_FORWARD_OFFSET` | `0` | Inches the sideways pod sits in front of the robot's center (negative = behind) |
+| `TURRET_FORWARD_OFFSET` | `0` | Inches the turret's spin axis sits in front of the robot's center |
+| `TURRET_LEFT_OFFSET` | `0` | Inches the turret's spin axis sits left of the robot's center |
+| `HIVE_SMOOTHING` | `0.3` | How much each camera sighting moves the saved hive spot. `1` = trust each frame fully, lower = steadier |
+| `HIVE_RELEARN_TIME` | `1.0` | If the hive hasn't been seen for this many seconds, the next sighting replaces the saved spot outright, so any odometry drift is cleared right away |
 
 **Dashboard changes are lost when the robot restarts.** Copy your final values into `BIOBUZZ_TELEOP.java` and redeploy.
 
@@ -152,7 +178,7 @@ The same controller runs the turret all the time: locked on, moved with the stic
 2. **`TURRET_kP`:** raise it until the turret moves quickly, then stop once it starts to overshoot.
 3. **`TURRET_kD`:** if it overshoots and wobbles, raise it in small steps until it settles cleanly.
 4. **`TURRET_kV`:** push the stick halfway and hold it. If the turret falls behind and keeps moving after you let go, raise it. If it surges ahead, lower it.
-5. **`TURRET_AIM_SMOOTHING`:** if the turret shivers while locked on a still hive, lower it toward `0.3`. If it's slow to follow when the robot turns, raise it toward `1`.
+5. **`HIVE_SMOOTHING`** (under `HiveTracker`): if the turret shivers while the camera sees a still hive, lower it toward `0.15`. If the aim is slow to correct after the camera sees the hive, raise it toward `0.6`.
 
 Telemetry no longer shows `Turret Target Deg`. To graph it while tuning, add this line back next to the other telemetry in `loop()`:
 
@@ -166,16 +192,30 @@ telemetry.addData("Turret Target Deg: ", turretDeg);
 2. The turret should follow until it reaches `TURRET_MIN` or `TURRET_MAX` and wait there.
 3. Once the hive is `WRAP_MARGIN` past the limit, the turret should spin the long way around and pick the hive up from the other side.
 
-The camera loses the hive during the spin, so the driver code finishes the move to the last target, and the turret locks on again when the hive comes back into view.
+The camera loses the hive during the spin, but the saved hive spot keeps the turret aimed, and the camera picks the hive up again on the other side.
 
 If it spins back and forth when the hive is right behind the robot, raise `WRAP_MARGIN`.
 
+## Step 9: Set up the HiveTracker
+
+The turret can only aim without the camera if the robot knows where it is. Set `SHOW_TRACKING` to `true` and keep the robot on the floor.
+
+1. **Directions.** Press Init with the robot still. Drive forward: `Robot X` should go up. Strafe left: `Robot Y` should go up. Turn left: `Robot Heading` should go up. Flip `INVERT_DRIVE_ODOMETRY` or `INVERT_STRAFE_ODOMETRY` if X or Y goes the wrong way.
+2. **Distance.** Drive straight forward 48 inches, measured with a tape. `Robot X` should read about 48.
+3. **Pod offsets.** Turn the robot in place 4 full turns. `Robot X` and `Robot Y` should stay near 0. If they drift, measure where each pod sits from the robot's center of rotation and set `DRIVE_POD_LEFT_OFFSET` and `STRAFE_POD_FORWARD_OFFSET`. Then try again.
+4. **Turret offset.** If the turret isn't in the middle of the robot, measure its spin axis from the robot's center and set `TURRET_FORWARD_OFFSET` and `TURRET_LEFT_OFFSET`.
+5. **Hive spot.** Let the camera see the hive, then drive around. `Hive X / Y` should stay about the same while you move. If it jumps a lot every time the camera sees the hive, the steps above aren't right yet, or `TURRET_SIGN` is wrong.
+6. **Aiming from memory.** Let the camera see the hive, block the camera with your hand, then drive and turn slowly. The turret should keep pointing at the hive.
+
+Pressing gamepad 1 A to reset field-centric driving doesn't break the tracker.
+
 ## Things to know
 
-- **The turret only locks on while the camera sees your team's hive.** Every loop it doesn't, gamepad 2's right stick controls the turret, the same as with `automatic` set to `false`.
-- **When the camera loses the hive**, the turret finishes moving to the last place it aimed and stays there until the driver moves it.
-- **Gamepad 2's left stick always wins.** Pushing it left or right turns the turret even while it's locked on. Let go, and the turret locks back onto the hive if the camera still sees it.
-- **Gamepad 2's right stick only works while the turret isn't locked on.**
+- **The turret aims whenever it knows where the hive is**, from the camera or from memory. `Hive Seen` shows the hive's name when the camera sees it, `remembered` when it's aiming from memory, and `no` when it doesn't know.
+- **The saved spot drifts a little** as the odometry wheels slip, more after hard driving or bumps. The camera fixes it every time it sees the hive.
+- **Gamepad 2's left stick always wins.** It turns the turret even while it's aiming. Let go, and the turret goes back to aiming at the hive.
+- **Gamepad 2's right stick, while the camera can't see the hive, forgets the saved spot** and gives the driver control. Use it if the turret is aiming at the wrong place.
+- **The saved spot resets every time teleop starts.** The camera has to see the hive once before the turret can aim from memory.
 
 ## Troubleshooting
 
@@ -189,6 +229,8 @@ If it spins back and forth when the hive is right behind the robot, raise `WRAP_
 | Turret wobbles around the target | `TURRET_kP` too high or `TURRET_kD` too low | Step 7 |
 | Turret stops short of the target | `TURRET_kS` too low | Step 7 |
 | Turret is facing the wrong way after Init | It wasn't facing forward at Init | Face it forward, then Init again |
+| Aim drifts off the hive while the camera can't see it | Odometry directions, distance or pod offsets are wrong | Step 9 |
+| Aims at a weird spot after driving a lot | The saved hive spot drifted | Push the right stick to forget it, or let the camera see the hive |
 
 ## Final values
 
@@ -211,4 +253,10 @@ Fill this in once the turret is tuned, and copy the values into the code.
 | `TURRET_kV` | |
 | `TURRET_MAX_POWER` | |
 | `TURRET_STICK_SPEED` | |
-| `TURRET_AIM_SMOOTHING` | |
+| `INVERT_DRIVE_ODOMETRY` | |
+| `INVERT_STRAFE_ODOMETRY` | |
+| `DRIVE_POD_LEFT_OFFSET` | |
+| `STRAFE_POD_FORWARD_OFFSET` | |
+| `TURRET_FORWARD_OFFSET` | |
+| `TURRET_LEFT_OFFSET` | |
+| `HIVE_SMOOTHING` | |
