@@ -18,7 +18,6 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
@@ -68,16 +67,11 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static double TURRET_kP = 0.02;
     public static double TURRET_kD = 0.0005;
     public static double TURRET_kS = 0.05;
-    public static double TURRET_kS_RAMP = 2;
-    public static double TURRET_kV = 0.0015;
     public static double TURRET_MAX_POWER = 0.8;
-    public static double TURRET_STICK_SPEED = 200;
-    public static double TURRET_AIM_SMOOTHING = 0.5;
+    public static double TURRET_TOLERANCE = 1;
 
     AprilTag hive;
-    ElapsedTime turretTimer = new ElapsedTime();
-    ElapsedTime aimTimer = new ElapsedTime();
-    double smoothedAim = Double.NaN;
+    Boolean turretWasAutomatic = null;
 
     ShooterPID shooterPID = new ShooterPID();
 
@@ -169,15 +163,13 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
 
         telemetry.addData("Status", "Running");
-        telemetry.addData("Team", MatchSetup.team);
         telemetry.addData("Detected", colorDetected);
         telemetry.addData("Shooter Target RPM: ", shooterTargetRPM);
         telemetry.addData("Shooter RPM: ", shooterRPM);
+        telemetry.addData("Shooter Power: ", shooterPower);
+        telemetry.addData("Turret Target Deg: ", turretDeg);
         telemetry.addData("Turret Current Deg: ", currentTurretDeg);
-        telemetry.addData("Hive Seen", hive.hasTarget());
-        if (hive.hasTarget()) {
-            telemetry.addData("Hive Angle", "%.1f deg", hive.getAngleToHive());
-        }
+        hive.addTelemetry(telemetry);
         telemetry.update();
 
 
@@ -317,72 +309,65 @@ public class BIOBUZZ_TELEOP extends OpMode {
     }
 
     public void turretControl(){
-        double dt = Math.min(0.1, turretTimer.seconds());
-        turretTimer.reset();
-
         currentTurretDeg = turretMotor.getCurrentPosition() * 360.0 / TURRET_TICKS_PER_REV;
-        double speed = turretMotor.getVelocity() * 360.0 / TURRET_TICKS_PER_REV;
 
         hive.setAllianceFilter(MatchSetup.team);
         hive.update();
 
-        boolean lockedOn = automatic && hive.hasTarget();
+        boolean leftStickTurret = Math.abs(gamepad2.left_stick_x) > 0.1;
 
-        double stick = 0;
-        if (Math.abs(gamepad2.left_stick_x) > 0.1) {
-            stick = gamepad2.left_stick_x;
-        } else if (!lockedOn && Math.abs(gamepad2.right_stick_x) > 0.1) {
-            stick = gamepad2.right_stick_x;
+        if (!automatic || !hive.hasTarget() || leftStickTurret) {
+            manualTurretControl();
+            return;
         }
 
-        double targetSpeed = 0;
-        if (stick != 0) {
-            targetSpeed = Math.pow(stick, 3) * TURRET_STICK_SPEED;
-            turretDeg += targetSpeed * dt;
-        } else if (lockedOn) {
-            if (hive.isNewFrame()) {
-                aimAtHive(speed);
-            }
-        } else if (gamepad2.dpad_left) {
-            turretDeg = (TURRET_MIN + TURRET_MAX) / 2;
+        if (turretWasAutomatic == null || !turretWasAutomatic) {
+            turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            turretWasAutomatic = true;
         }
 
-        if (turretDeg <= TURRET_MIN) {
-            turretDeg = TURRET_MIN;
-            targetSpeed = Math.max(0, targetSpeed);
-        } else if (turretDeg >= TURRET_MAX) {
-            turretDeg = TURRET_MAX;
-            targetSpeed = Math.min(0, targetSpeed);
+        double hiveFromRobot = hive.getAngleToHive();
+        if (CAMERA_ON_TURRET) {
+            hiveFromRobot += TURRET_SIGN * currentTurretDeg;
         }
+        turretDeg = pickTurretTarget(TURRET_SIGN * AngleUnit.normalizeDegrees(hiveFromRobot));
 
         double error = turretDeg - currentTurretDeg;
-        double power = TURRET_kV * targetSpeed
-                + TURRET_kP * error
-                + TURRET_kD * (targetSpeed - speed)
-                + TURRET_kS * Math.max(-1, Math.min(1, error / TURRET_kS_RAMP));
+        double speed = turretMotor.getVelocity() * 360.0 / TURRET_TICKS_PER_REV;
 
+        double power = 0;
+        if (Math.abs(error) > TURRET_TOLERANCE) {
+            power = TURRET_kP * error
+                    - TURRET_kD * speed
+                    + Math.signum(error) * TURRET_kS;
+        }
         power = Math.max(-TURRET_MAX_POWER, Math.min(TURRET_MAX_POWER, power));
         turretMotor.setPower(power);
     }
 
-    private void aimAtHive(double speed) {
-        double turretAtFrame = currentTurretDeg - speed * hive.getLatency();
+    public void manualTurretControl(){
 
-        double hiveFromRobot = hive.getAngleToHive();
-        if (CAMERA_ON_TURRET) {
-            hiveFromRobot += TURRET_SIGN * turretAtFrame;
+        //remove top part if automated turret control is implemented
+
+        if(gamepad2.right_stick_x > 0.1){
+            turretDeg += Math.pow(gamepad2.right_stick_x,1) * 3;
+        } else if (gamepad2.right_stick_x < -0.1){
+            turretDeg += Math.pow(gamepad2.right_stick_x,1) * 3;
+        } else if (gamepad2.dpad_left){
+            turretDeg = (TURRET_MIN + TURRET_MAX) / 2;
         }
-        double newAim = TURRET_SIGN * AngleUnit.normalizeDegrees(hiveFromRobot);
 
-        if (Double.isNaN(smoothedAim) || aimTimer.seconds() > 0.5) {
-            smoothedAim = newAim;
-        } else {
-            smoothedAim = AngleUnit.normalizeDegrees(
-                    smoothedAim + TURRET_AIM_SMOOTHING * AngleUnit.normalizeDegrees(newAim - smoothedAim));
+        turretDeg = Math.max(TURRET_MIN, turretDeg);
+        turretDeg = Math.min(TURRET_MAX, turretDeg);
+
+        turretMotor.setTargetPosition(degreesToTicks(turretDeg));
+
+        if (turretWasAutomatic == null || turretWasAutomatic) {
+            turretMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+            turretWasAutomatic = false;
         }
-        aimTimer.reset();
 
-        turretDeg = pickTurretTarget(smoothedAim);
+        turretMotor.setPower(Math.min(1, 0.5 + Math.abs(currentTurretDeg - turretDeg)*0.01));
     }
 
     private double pickTurretTarget(double target) {
@@ -446,5 +431,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
         } else {
             backRightDrive.setPower(0);
         }
+    }
+
+    static int degreesToTicks(double degrees) {
+        return (int) (degrees / 360.0 * TURRET_TICKS_PER_REV);
     }
 }
