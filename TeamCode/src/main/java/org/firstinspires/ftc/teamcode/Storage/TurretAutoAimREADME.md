@@ -111,6 +111,31 @@ If UP and DOWN are backwards, look at the `roll` value next to it. The code call
 
 Telemetry only shows your own team's hive. Set `team` to the other alliance to check theirs.
 
+## Step 5b: Check the hive with HIVE TEST
+
+Each hive has two CELLs, and each CELL has its own 4-tag cluster, so there are four clusters on the field (for example `RED SCORING` and `RED AUDIENCE`). A cluster's position is the center of that CELL's opening.
+
+Tag IDs from the 2026-2027 Competition Manual (TU12), all 36h11 tags, 3.25 in. square:
+
+| IDs | CELL |
+|-----|------|
+| 30-33 | Red, side opposite the audience |
+| 34-37 | Red, audience side |
+| 38-41 | Blue, audience side |
+| 42-45 | Blue, side opposite the audience |
+
+The code decides the team from the ID (30-37 = RED, 38-45 = BLUE). If the SDK gives the cluster an ID outside 30-45, it uses the name instead: R = RED, B = BLUE.
+
+The turret only aims at your alliance's CELL that is facing UP, because that's the one you can score in. It ignores DOWN CELLs and the other alliance's clusters.
+
+Run the `HIVE TEST` OpMode and point the camera at the hives:
+
+- `Team` should match your alliance. It goes back to RED whenever the robot restarts, so run `TEAM SELECT` first.
+- Under `All clusters`, every cluster in view gets one line. Check that every RED cluster's name says RED and every BLUE cluster's name says BLUE, and that UP/DOWN matches the real CELL.
+- `Aiming At` should name your UP CELL, and `Aim Angle` should be about 0 when the camera points at the center of its opening.
+
+A cluster only counts once at least `MIN_PERCENT_FOUND` percent of its tags are visible (default `50`, so 2 of 4 tags). One tag gives a much less accurate position. If the turret rarely locks on, lower it to `25` in Dashboard under `AprilTag`.
+
 ## Step 6: Set TURRET_SIGN
 
 1. Keep `TURRET_MAX_POWER` at `0.2`.

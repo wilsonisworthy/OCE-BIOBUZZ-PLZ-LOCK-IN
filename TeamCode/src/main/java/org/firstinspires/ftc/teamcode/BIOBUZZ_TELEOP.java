@@ -174,7 +174,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         telemetry.addData("Shooter Target RPM: ", shooterTargetRPM);
         telemetry.addData("Shooter RPM: ", shooterRPM);
         telemetry.addData("Turret Current Deg: ", currentTurretDeg);
-        telemetry.addData("Hive Seen", hive.hasTarget());
+        telemetry.addData("Hive Seen", hive.hasTarget() ? hive.getHiveName() : "no");
         if (hive.hasTarget()) {
             telemetry.addData("Hive Angle", "%.1f deg", hive.getAngleToHive());
         }

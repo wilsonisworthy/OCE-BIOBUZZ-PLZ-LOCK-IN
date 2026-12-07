@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.HelperFiles;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -11,8 +12,11 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
+@Config
 public class AprilTag {
 
     public enum Alliance { RED, BLUE, UNKNOWN }
@@ -39,8 +43,11 @@ public class AprilTag {
     private double latency = 0;
     private long lastFrameNanos = 0;
 
+    private final List<String> allClusters = new ArrayList<>();
+
     public static double TARGET_TIMEOUT = 0.5;
     public static double MAX_LATENCY = 0.3;
+    public static int MIN_PERCENT_FOUND = 50;
 
     public AprilTag(HardwareMap hardwareMap, String webcamName) {
         aprilTag = new AprilTagProcessor.Builder()
@@ -73,26 +80,44 @@ public class AprilTag {
         lastFrameNanos = now;
         targetFound = false;
         clustersSeen = 0;
+        allClusters.clear();
 
         AprilTagClusterDetection best = null;
+        boolean ownDownSeen = false;
 
         for (AprilTagDetection detection : detections) {
             if (!(detection instanceof AprilTagClusterDetection)) continue;
             AprilTagClusterDetection cluster = (AprilTagClusterDetection) detection;
             clustersSeen++;
 
-            if (allianceFilter != null && allianceOf(cluster) != allianceFilter) continue;
+            if (cluster.metadata == null || cluster.ftcPose == null) continue;
+
+            Alliance clusterAlliance = allianceOf(cluster);
+            boolean up = Math.abs(cluster.ftcPose.roll) < 90;
+
+            allClusters.add(String.format(Locale.US, "%s | id %d | %s | %s | %d%% | %.1f deg | %.0f in",
+                    cluster.metadata.name, cluster.id, clusterAlliance, up ? "UP" : "DOWN",
+                    cluster.percentClusterFound, angleOf(cluster), rangeOf(cluster)));
+
+            if (allianceFilter != null && clusterAlliance != allianceFilter) continue;
+
+            if (!up) {
+                ownDownSeen = true;
+                continue;
+            }
+
+            if (cluster.percentClusterFound < MIN_PERCENT_FOUND) continue;
 
             if (best == null
                     || cluster.percentClusterFound > best.percentClusterFound
                     || (cluster.percentClusterFound == best.percentClusterFound
-                        && cluster.ftcPose.range < best.ftcPose.range)) {
+                        && rangeOf(cluster) < rangeOf(best))) {
                 best = cluster;
             }
         }
 
         if (best == null) {
-            position = Position.UNKNOWN;
+            position = ownDownSeen ? Position.DOWN : Position.UNKNOWN;
             alliance = Alliance.UNKNOWN;
             return;
         }
@@ -102,13 +127,9 @@ public class AprilTag {
         alliance = allianceOf(best);
         percentFound = best.percentClusterFound;
         roll = best.ftcPose.roll;
-
-        position = Math.abs(roll) < 90 ? Position.UP : Position.DOWN;
-
-        double right = best.ftcPose.x + CAMERA_RIGHT_OFFSET;
-        double forward = best.ftcPose.y + CAMERA_FORWARD_OFFSET;
-        angleToHive = Math.toDegrees(Math.atan2(-right, forward));
-        range = Math.hypot(right, forward);
+        position = Position.UP;
+        angleToHive = angleOf(best);
+        range = rangeOf(best);
 
         latency = (now - best.frameAcquisitionNanoTime) / 1e9;
         if (latency < 0 || latency > MAX_LATENCY) {
@@ -116,7 +137,24 @@ public class AprilTag {
         }
     }
 
+    private static double angleOf(AprilTagClusterDetection cluster) {
+        double right = cluster.ftcPose.x + CAMERA_RIGHT_OFFSET;
+        double forward = cluster.ftcPose.y + CAMERA_FORWARD_OFFSET;
+        return Math.toDegrees(Math.atan2(-right, forward));
+    }
+
+    private static double rangeOf(AprilTagClusterDetection cluster) {
+        double right = cluster.ftcPose.x + CAMERA_RIGHT_OFFSET;
+        double forward = cluster.ftcPose.y + CAMERA_FORWARD_OFFSET;
+        return Math.hypot(right, forward);
+    }
+
+    public List<String> getAllClusters() { return allClusters; }
+
     private static Alliance allianceOf(AprilTagClusterDetection cluster) {
+        if (cluster.id >= 30 && cluster.id <= 37) return Alliance.RED;
+        if (cluster.id >= 38 && cluster.id <= 45) return Alliance.BLUE;
+
         String name = cluster.metadata.name.toUpperCase();
         if (name.startsWith("R")) return Alliance.RED;
         if (name.startsWith("B")) return Alliance.BLUE;
