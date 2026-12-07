@@ -95,8 +95,8 @@ public class AprilTag {
             Alliance clusterAlliance = allianceOf(cluster);
             boolean up = Math.abs(cluster.ftcPose.roll) < 90;
 
-            allClusters.add(String.format(Locale.US, "%s | id %d | %s | %s | %d%% | %.1f deg | %.0f in",
-                    cluster.metadata.name, cluster.id, clusterAlliance, up ? "UP" : "DOWN",
+            allClusters.add(String.format(Locale.US, "%s | %s | %s | %d%% | %.1f deg | %.0f in",
+                    cluster.metadata.name, clusterAlliance, up ? "UP" : "DOWN",
                     cluster.percentClusterFound, angleOf(cluster), rangeOf(cluster)));
 
             if (allianceFilter != null && clusterAlliance != allianceFilter) continue;
@@ -152,9 +152,6 @@ public class AprilTag {
     public List<String> getAllClusters() { return allClusters; }
 
     private static Alliance allianceOf(AprilTagClusterDetection cluster) {
-        if (cluster.id >= 30 && cluster.id <= 37) return Alliance.RED;
-        if (cluster.id >= 38 && cluster.id <= 45) return Alliance.BLUE;
-
         String name = cluster.metadata.name.toUpperCase();
         if (name.startsWith("R")) return Alliance.RED;
         if (name.startsWith("B")) return Alliance.BLUE;

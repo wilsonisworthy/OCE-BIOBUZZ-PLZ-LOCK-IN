@@ -124,7 +124,7 @@ Tag IDs from the 2026-2027 Competition Manual (TU12), all 36h11 tags, 3.25 in. s
 | 38-41 | Blue, audience side |
 | 42-45 | Blue, side opposite the audience |
 
-The code decides the team from the ID (30-37 = RED, 38-45 = BLUE). If the SDK gives the cluster an ID outside 30-45, it uses the name instead: R = RED, B = BLUE.
+The SDK reports each CELL's 4 tags as one cluster with no single tag ID, so the code decides the team from the cluster's name: R = RED, B = BLUE, the way the FTC docs recommend. The ID table is for reference.
 
 The turret only aims at your alliance's CELL that is facing UP, because that's the one you can score in. It ignores DOWN CELLs and the other alliance's clusters.
 

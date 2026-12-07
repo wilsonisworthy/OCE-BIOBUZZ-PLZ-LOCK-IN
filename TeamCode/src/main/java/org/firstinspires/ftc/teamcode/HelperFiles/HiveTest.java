@@ -27,7 +27,7 @@ public class HiveTest extends LinearOpMode {
             }
 
             telemetry.addLine();
-            telemetry.addLine("All clusters: name | id | team | UP/DOWN | tags | angle | range");
+            telemetry.addLine("All clusters: name | team | UP/DOWN | tags | angle | range");
             for (String line : hive.getAllClusters()) {
                 telemetry.addLine(line);
             }
