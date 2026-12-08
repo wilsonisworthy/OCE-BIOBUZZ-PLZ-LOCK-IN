@@ -62,9 +62,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static boolean automatic = true;
     public static boolean CAMERA_ON_TURRET = true;
     public static double TURRET_SIGN = 1; //Check
-    public static double TURRET_MIN = -70;
-    public static double TURRET_MAX = 170;
-    public static double WRAP_MARGIN = 10;
+    public static double TURRET_MIN = -90;
+    public static double TURRET_MAX = 90;
+    public static double WRAP_MARGIN = 5;
 
     public static double TURRET_kP = 0.02;
     public static double TURRET_kD = 0.0005;
