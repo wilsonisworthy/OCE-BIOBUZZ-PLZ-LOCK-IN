@@ -41,13 +41,18 @@ public class BIOBUZZ_TELEOP extends OpMode {
     DcMotorEx shooterMotor;
     DcMotorEx turretMotor;
 
-    Servo flowerServo;
     Servo flowerServo2;
     Servo indicatorLight;
     NormalizedColorSensor colorSensor;
     double intakeSpeed = 0.8;
-    double servoPos = 0.19;
-    double frontFlowerPos = 0.5;
+    double flower2Pos;
+    boolean flowerMoved = false;
+    ElapsedTime flowerTimer = new ElapsedTime();
+
+    public static boolean FLOWER_TESTING = false;
+    public static double FLOWER_TEST_SPEED = 0.05;
+    public static double FLOWER2_LEFT_TRIGGER_POS = 0.5;
+    public static double FLOWER2_RIGHT_TRIGGER_POS = 0.5;
 
     // This assumes a 6000 RPM motor with 28 ticks per revolution, change these if yours is different
     static final double SHOOTER_MAX_RPM = 6000;
@@ -103,8 +108,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
         shooterMotor = hardwareMap.get(DcMotorEx.class,"Shooter");
         turretMotor = hardwareMap.get(DcMotorEx.class, "Turret");
 
-        flowerServo = hardwareMap.get(Servo.class, "flower"); // port 5 expansion hub
-        //flowerServo2 = hardwareMap.get(Servo.class, "flower2");
+        flowerServo2 = hardwareMap.get(Servo.class, "flower2");
         
         colorSensor = hardwareMap.get(NormalizedColorSensor.class, "colorSensor");
         indicatorLight = hardwareMap.get(Servo.class, "color");
@@ -141,8 +145,10 @@ public class BIOBUZZ_TELEOP extends OpMode {
                 RevHubOrientationOnRobot(logoDirection, usbDirection);
         imu.initialize(new IMU.Parameters(orientationOnRobot));
 
-        flowerServo.setPosition(servoPos);
-        //flowerServo2.setPosition(frontFlowerPos);
+        flower2Pos = FLOWER2_LEFT_TRIGGER_POS;
+        if (!FLOWER_TESTING) {
+            flowerServo2.setPosition(flower2Pos);
+        }
 
         turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -175,6 +181,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
         telemetry.addData("Shooter Target RPM: ", shooterTargetRPM);
         telemetry.addData("Shooter RPM: ", shooterRPM);
         telemetry.addData("Turret Current Deg: ", currentTurretDeg);
+        if (FLOWER_TESTING) {
+            telemetry.addData("Flower 2 Position", flowerMoved ? String.format("%.3f", flower2Pos) : "not moved yet");
+        }
         telemetry.addData("Hive Seen", hive.hasTarget() ? hive.getHiveName()
                 : tracker.isHiveKnown() ? "remembered" : "no");
         if (hive.hasTarget()) {
@@ -263,13 +272,6 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public void DefaultControl(){
 
 
-        if(gamepad2.y){
-            frontFlowerPos = 0.98;
-        } else if (gamepad2.a){
-            frontFlowerPos = 0.44;
-        }
-
-
         //intake
         if (gamepad2.right_bumper || gamepad2.x) {
             intakeMotor.setPower(intakeSpeed);
@@ -307,16 +309,26 @@ public class BIOBUZZ_TELEOP extends OpMode {
         }
 
 
-        if(gamepad2.right_trigger > 0.9){
-            servoPos = 0.775;
-        } else if (gamepad2.left_trigger > 0.9){
-            servoPos = 0.19;
+        double flowerDt = Math.min(0.1, flowerTimer.seconds());
+        flowerTimer.reset();
+
+        if (FLOWER_TESTING) {
+            double trigger = gamepad2.right_trigger - gamepad2.left_trigger;
+            if (Math.abs(trigger) > 0.05) {
+                flower2Pos = Math.max(0, Math.min(1, flower2Pos + trigger * FLOWER_TEST_SPEED * flowerDt));
+                flowerServo2.setPosition(flower2Pos);
+                flowerMoved = true;
+            }
+        } else {
+            if (gamepad2.right_trigger > 0.9) {
+                flower2Pos = FLOWER2_RIGHT_TRIGGER_POS;
+            } else if (gamepad2.left_trigger > 0.9) {
+                flower2Pos = FLOWER2_LEFT_TRIGGER_POS;
+            }
+            flowerServo2.setPosition(flower2Pos);
         }
 
         turretControl();
-
-        flowerServo.setPosition(servoPos);
-        //flowerServo2.setPosition(frontFlowerPos);
 
         shooterControl();
 

@@ -51,7 +51,7 @@ public class BIOBUZZ_AUTO extends LinearOpMode
     DcMotor transferMotor;
     DcMotorEx shooterMotor;
     DcMotorEx turretMotor;
-    Servo flowerServo;
+    Servo flowerServo2;
     NormalizedColorSensor colorSensor;
 
     ShooterPID shooterPID = new ShooterPID();
@@ -87,7 +87,7 @@ public class BIOBUZZ_AUTO extends LinearOpMode
         transferMotor = hardwareMap.get(DcMotor.class, "Transfer");
         shooterMotor = hardwareMap.get(DcMotorEx.class, "Shooter");
         turretMotor = hardwareMap.get(DcMotorEx.class, "Turret");
-        flowerServo = hardwareMap.get(Servo.class, "flower");
+        flowerServo2 = hardwareMap.get(Servo.class, "flower2");
         colorSensor = hardwareMap.get(NormalizedColorSensor.class, "colorSensor");
 
         transferMotor.setDirection(DcMotor.Direction.REVERSE);
@@ -102,7 +102,9 @@ public class BIOBUZZ_AUTO extends LinearOpMode
         turretMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
         turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        flowerServo.setPosition(0.19);
+        if (!BIOBUZZ_TELEOP.FLOWER_TESTING) {
+            flowerServo2.setPosition(BIOBUZZ_TELEOP.FLOWER2_LEFT_TRIGGER_POS);
+        }
     }
 
     public void shootAll() {
