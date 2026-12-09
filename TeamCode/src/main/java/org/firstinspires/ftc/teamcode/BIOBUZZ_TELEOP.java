@@ -44,15 +44,15 @@ public class BIOBUZZ_TELEOP extends OpMode {
     Servo flowerServo2;
     Servo indicatorLight;
     NormalizedColorSensor colorSensor;
-    double intakeSpeed = 0.8;
+    double intakeSpeed = 1;
     double flower2Pos;
     boolean flowerMoved = false;
     ElapsedTime flowerTimer = new ElapsedTime();
 
     public static boolean FLOWER_TESTING = false;
-    public static double FLOWER_TEST_SPEED = 0.05;
-    public static double FLOWER2_LEFT_TRIGGER_POS = 0.5;
-    public static double FLOWER2_RIGHT_TRIGGER_POS = 0.5;
+    public static double FLOWER_TEST_SPEED = 1;
+    public static double FLOWER2_LEFT_TRIGGER_POS = 0.78;
+    public static double FLOWER2_RIGHT_TRIGGER_POS = 0.2;
 
     // This assumes a 6000 RPM motor with 28 ticks per revolution, change these if yours is different
     static final double SHOOTER_MAX_RPM = 6000;
@@ -67,17 +67,16 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static boolean automatic = true;
     public static boolean CAMERA_ON_TURRET = true;
     public static double TURRET_SIGN = 1; //Check
-    public static double TURRET_MIN = -90;
-    public static double TURRET_MAX = 90;
+    public static double TURRET_MIN = -80;
+    public static double TURRET_MAX = 80;
     public static double WRAP_MARGIN = 5;
-
     public static double TURRET_kP = 0.02;
     public static double TURRET_kD = 0.0005;
     public static double TURRET_kS = 0.05;
     public static double TURRET_kS_RAMP = 2;
     public static double TURRET_kV = 0.0015;
-    public static double TURRET_MAX_POWER = 0.8;
-    public static double TURRET_STICK_SPEED = 200;
+    public static double TURRET_MAX_POWER = 0.6;
+    public static double TURRET_STICK_SPEED = 100;
     public static boolean SHOW_TRACKING = false;
 
     AprilTag hive;
