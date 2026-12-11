@@ -44,6 +44,7 @@ public class AprilTag {
     private long lastFrameNanos = 0;
 
     private final List<String> allClusters = new ArrayList<>();
+    private final List<String> ownDownCells = new ArrayList<>();
 
     public static double TARGET_TIMEOUT = 0.5;
     public static double MAX_LATENCY = 0.3;
@@ -81,6 +82,7 @@ public class AprilTag {
         targetFound = false;
         clustersSeen = 0;
         allClusters.clear();
+        ownDownCells.clear();
 
         AprilTagClusterDetection best = null;
         boolean ownDownSeen = false;
@@ -103,6 +105,7 @@ public class AprilTag {
 
             if (!up) {
                 ownDownSeen = true;
+                ownDownCells.add(cluster.metadata.name);
                 continue;
             }
 
@@ -150,6 +153,8 @@ public class AprilTag {
     }
 
     public List<String> getAllClusters() { return allClusters; }
+
+    public List<String> getOwnDownCells() { return ownDownCells; }
 
     private static Alliance allianceOf(AprilTagClusterDetection cluster) {
         String name = cluster.metadata.name.toUpperCase();

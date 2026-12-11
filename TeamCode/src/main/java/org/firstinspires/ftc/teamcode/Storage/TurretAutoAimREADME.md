@@ -58,6 +58,23 @@ The settings are at the top of `BIOBUZZ_TELEOP.java`. You can change them live i
 | `TURRET_LEFT_OFFSET` | `0` | Inches the turret's spin axis sits left of the robot's center |
 | `HIVE_SMOOTHING` | `0.3` | How much each camera sighting moves the saved hive spot. `1` = trust each frame fully, lower = steadier |
 | `HIVE_RELEARN_TIME` | `1.0` | If the hive hasn't been seen for this many seconds, the next sighting replaces the saved spot outright, so any odometry drift is cleared right away |
+| `HIVE_RELEARN_JUMP` | `12` | If a sighting is more than this many inches from the saved spot, it replaces the spot right away instead of blending in |
+| `MEMORY_MAX_DISTANCE` | `120` | Forget the saved spot after driving this many inches without seeing the hive |
+
+## Indicator light
+
+The `color` light tells the driver whether the turret is aiming by itself. Set the colors in Dashboard under `BIOBUZZ_TELEOP` with `LIGHT_GREEN` (`0.5`) and `LIGHT_RED` (`0.277`).
+
+| Light | Meaning |
+|-------|---------|
+| Green | The turret is aiming at the hive by itself |
+| Red | The turret is not aiming. The driver should take control with the right stick |
+
+It's red when:
+
+- **The turret doesn't know where the hive is.** That happens at the start of teleop, after the hive tips (the camera sees the cell it was aiming at now facing DOWN), after driving `MEMORY_MAX_DISTANCE` inches without seeing the hive, or after the right stick forgets the saved spot.
+- **The left stick is moving the turret.**
+- **`automatic` is off.**
 
 **Dashboard changes are lost when the robot restarts.** Copy your final values into `BIOBUZZ_TELEOP.java` and redeploy.
 

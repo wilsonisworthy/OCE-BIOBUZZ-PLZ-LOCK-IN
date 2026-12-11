@@ -21,6 +21,8 @@ public class HiveTracker {
     public static double TURRET_LEFT_OFFSET = 0;
     public static double HIVE_SMOOTHING = 0.3;
     public static double HIVE_RELEARN_TIME = 1.0;
+    public static double HIVE_RELEARN_JUMP = 12;
+    public static double MEMORY_MAX_DISTANCE = 120;
 
     private final DcMotor driveEncoder;
     private final DcMotor strafeEncoder;
@@ -40,6 +42,8 @@ public class HiveTracker {
     private boolean hiveKnown = false;
     private double hiveX = 0;
     private double hiveY = 0;
+    private String hiveCell = "";
+    private double distanceSinceSeen = 0;
 
     public HiveTracker(HardwareMap hardwareMap, IMU imu) {
         driveEncoder = hardwareMap.get(DcMotor.class, "Front Left Drive");
@@ -81,12 +85,19 @@ public class HiveTracker {
         lastYaw = yaw;
 
         double mid = Math.toRadians(heading) + dHeadingRad / 2;
-        x += dForward * Math.cos(mid) - dLeft * Math.sin(mid);
-        y += dForward * Math.sin(mid) + dLeft * Math.cos(mid);
+        double dx = dForward * Math.cos(mid) - dLeft * Math.sin(mid);
+        double dy = dForward * Math.sin(mid) + dLeft * Math.cos(mid);
+        x += dx;
+        y += dy;
         heading = AngleUnit.normalizeDegrees(heading + dHeading);
 
         if (dt > 0 && dt < 0.5) {
             yawRate = dHeading / dt;
+        }
+
+        distanceSinceSeen += Math.hypot(dx, dy);
+        if (hiveKnown && distanceSinceSeen > MEMORY_MAX_DISTANCE) {
+            forgetHive();
         }
     }
 
@@ -104,7 +115,7 @@ public class HiveTracker {
         return y + TURRET_FORWARD_OFFSET * Math.sin(h) + TURRET_LEFT_OFFSET * Math.cos(h);
     }
 
-    public void seeHive(double angleFromRobot, double range, double latency) {
+    public void seeHive(double angleFromRobot, double range, double latency, String cellName) {
         if (range <= 0) return;
 
         double headingAtFrame = heading - yawRate * latency;
@@ -112,7 +123,12 @@ public class HiveTracker {
         double newX = turretX(headingAtFrame) + range * Math.cos(direction);
         double newY = turretY(headingAtFrame) + range * Math.sin(direction);
 
-        if (!hiveKnown || sinceSeen.seconds() > HIVE_RELEARN_TIME) {
+        boolean relearn = !hiveKnown
+                || sinceSeen.seconds() > HIVE_RELEARN_TIME
+                || !cellName.equals(hiveCell)
+                || Math.hypot(newX - hiveX, newY - hiveY) > HIVE_RELEARN_JUMP;
+
+        if (relearn) {
             hiveX = newX;
             hiveY = newY;
         } else {
@@ -121,11 +137,20 @@ public class HiveTracker {
         }
 
         hiveKnown = true;
+        hiveCell = cellName;
+        distanceSinceSeen = 0;
         sinceSeen.reset();
+    }
+
+    public void cellTurnedDown(String cellName) {
+        if (hiveKnown && cellName.equals(hiveCell)) {
+            forgetHive();
+        }
     }
 
     public void forgetHive() {
         hiveKnown = false;
+        hiveCell = "";
     }
 
     public boolean isHiveKnown() { return hiveKnown; }
@@ -153,7 +178,8 @@ public class HiveTracker {
         if (hiveKnown) {
             telemetry.addData("Hive X / Y", "%.1f / %.1f in", hiveX, hiveY);
             telemetry.addData("Hive Distance", "%.1f in", getDistanceToHive());
-            telemetry.addData("Hive Last Seen", "%.1f s ago", sinceSeen.seconds());
+            telemetry.addData("Hive Cell", hiveCell);
+            telemetry.addData("Hive Last Seen", "%.1f s ago, %.0f in driven", sinceSeen.seconds(), distanceSinceSeen);
         }
     }
 }

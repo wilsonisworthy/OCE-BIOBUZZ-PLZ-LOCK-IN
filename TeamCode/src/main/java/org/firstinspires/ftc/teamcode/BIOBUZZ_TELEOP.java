@@ -79,9 +79,12 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static double TURRET_MAX_POWER = 0.6;
     public static double TURRET_STICK_SPEED = 100;
     public static boolean SHOW_TRACKING = false;
+    public static double LIGHT_GREEN = 0.5;
+    public static double LIGHT_RED = 0.277;
 
     AprilTag hive;
     HiveTracker tracker;
+    boolean turretAiming = false;
     ElapsedTime turretTimer = new ElapsedTime();
 
     ShooterPID shooterPID = new ShooterPID();
@@ -264,10 +267,10 @@ public class BIOBUZZ_TELEOP extends OpMode {
             colorDetected = "WHITE";
         }
 
-        if(Math.abs(shooterRPM-shooterTargetRPM)<75){
-            indicatorLight.setPosition(0.8);
-        }  else {
-            indicatorLight.setPosition(0.3);
+        if (turretAiming) {
+            indicatorLight.setPosition(LIGHT_GREEN);
+        } else {
+            indicatorLight.setPosition(LIGHT_RED);
         }
     }
 
@@ -349,13 +352,19 @@ public class BIOBUZZ_TELEOP extends OpMode {
         hive.setAllianceFilter(MatchSetup.team);
         hive.update();
 
+        if (hive.isNewFrame()) {
+            for (String downCell : hive.getOwnDownCells()) {
+                tracker.cellTurnedDown(downCell);
+            }
+        }
+
         if (hive.hasTarget() && hive.isNewFrame()) {
             double turretAtFrame = currentTurretDeg - speed * hive.getLatency();
             double hiveFromRobot = hive.getAngleToHive();
             if (CAMERA_ON_TURRET) {
                 hiveFromRobot += TURRET_SIGN * turretAtFrame;
             }
-            tracker.seeHive(hiveFromRobot, hive.getRange(), hive.getLatency());
+            tracker.seeHive(hiveFromRobot, hive.getRange(), hive.getLatency(), hive.getHiveName());
         }
 
         boolean leftStick = Math.abs(gamepad2.left_stick_x) > 0.1;
@@ -373,6 +382,8 @@ public class BIOBUZZ_TELEOP extends OpMode {
         } else if (rightStick && !aiming) {
             stick = gamepad2.right_stick_x;
         }
+
+        turretAiming = aiming && stick == 0;
 
         double targetSpeed = 0;
         if (stick != 0) {
