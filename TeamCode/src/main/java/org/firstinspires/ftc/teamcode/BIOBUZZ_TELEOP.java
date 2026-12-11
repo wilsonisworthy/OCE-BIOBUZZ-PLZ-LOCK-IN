@@ -63,6 +63,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
     double turretDeg = 0;
     double currentTurretDeg = 0;
+    public static double TURRET_MEMORY_SLEW = 150; // deg/s cap when aiming without a live tag
 
     public static boolean automatic = true;
     public static boolean CAMERA_ON_TURRET = true;
@@ -85,7 +86,7 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
     ShooterPID shooterPID = new ShooterPID();
 
-    double shooterTargetRPM = 0; //2600
+    double shooterTargetRPM = 2725; //2600
     double shooterRPM = 0;
     double shooterPower = 0;
     String colorDetected;
@@ -171,6 +172,8 @@ public class BIOBUZZ_TELEOP extends OpMode {
         DefaultControl();
 
         driveFieldRelative(Math.pow(-gamepad1.left_stick_y, 3), Math.pow(gamepad1.left_stick_x, 3), Math.pow(gamepad1.right_stick_x,3));
+
+
 
 
 
@@ -274,7 +277,9 @@ public class BIOBUZZ_TELEOP extends OpMode {
         //intake
         if (gamepad2.right_bumper || gamepad2.x) {
             intakeMotor.setPower(intakeSpeed);
-        } else if (gamepad2.left_bumper) {
+        } else if (flower2Pos == FLOWER2_RIGHT_TRIGGER_POS) {
+            intakeMotor.setPower(intakeSpeed);
+        }else if (gamepad2.left_bumper) {
             intakeMotor.setPower(-intakeSpeed);
         } else {
             intakeMotor.setPower(0);
@@ -374,8 +379,21 @@ public class BIOBUZZ_TELEOP extends OpMode {
             targetSpeed = Math.pow(stick, 3) * TURRET_STICK_SPEED;
             turretDeg += targetSpeed * dt;
         } else if (aiming) {
-            turretDeg = pickTurretTarget(TURRET_SIGN * tracker.getAngleToHive());
-            targetSpeed = -TURRET_SIGN * tracker.getYawRate();
+            double pick = pickTurretTarget(TURRET_SIGN * tracker.getAngleToHive());
+            boolean reachable = !Double.isNaN(pick);
+
+            if (!reachable) {
+                pick = (TURRET_MIN + TURRET_MAX) / 2;   // hive behind us: park in the middle
+            }
+
+            if (!hive.hasTarget()) {
+                // No live tag: move gently instead of at full power
+                double maxStep = TURRET_MEMORY_SLEW * dt;
+                pick = turretDeg + Math.max(-maxStep, Math.min(maxStep, pick - turretDeg));
+            }
+
+            turretDeg = pick;
+            targetSpeed = reachable ? -TURRET_SIGN * tracker.getYawRate() : 0;
         } else if (gamepad2.dpad_left) {
             turretDeg = (TURRET_MIN + TURRET_MAX) / 2;
         }
@@ -407,15 +425,13 @@ public class BIOBUZZ_TELEOP extends OpMode {
                 }
             }
         }
-        if (Double.isNaN(best)) {
-            best = target;
-        }
+        if (Double.isNaN(best)) return Double.NaN;   // unreachable: caller parks in the middle
         return Math.max(TURRET_MIN, Math.min(TURRET_MAX, best));
     }
 
     public void shooterControl(){
         if (gamepad2.dpad_right){
-            shooterTargetRPM = 2750;
+            shooterTargetRPM = 2725;
         }
 
         if (gamepad2.dpadUpWasPressed()){
