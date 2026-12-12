@@ -44,6 +44,8 @@ public class HiveTracker {
     private double hiveY = 0;
     private String hiveCell = "";
     private double distanceSinceSeen = 0;
+    private double sideX = 0;
+    private double sideY = 0;
 
     public HiveTracker(HardwareMap hardwareMap, IMU imu) {
         driveEncoder = hardwareMap.get(DcMotor.class, "Front Left Drive");
@@ -140,7 +142,22 @@ public class HiveTracker {
         hiveCell = cellName;
         distanceSinceSeen = 0;
         sinceSeen.reset();
+
+        double awayX = turretX(heading) - hiveX;
+        double awayY = turretY(heading) - hiveY;
+        double away = Math.hypot(awayX, awayY);
+        if (away > 0) {
+            sideX = awayX / away;
+            sideY = awayY / away;
+        }
     }
+
+    public double getDistancePastHive() {
+        if (!hiveKnown) return 0;
+        return -((turretX(heading) - hiveX) * sideX + (turretY(heading) - hiveY) * sideY);
+    }
+
+    public double getSecondsSinceSeen() { return sinceSeen.seconds(); }
 
     public void cellTurnedDown(String cellName) {
         if (hiveKnown && cellName.equals(hiveCell)) {

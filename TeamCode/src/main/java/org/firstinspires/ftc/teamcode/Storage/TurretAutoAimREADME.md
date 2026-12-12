@@ -63,18 +63,32 @@ The settings are at the top of `BIOBUZZ_TELEOP.java`. You can change them live i
 
 ## Indicator light
 
-The `color` light tells the driver whether the turret is aiming by itself. Set the colors in Dashboard under `BIOBUZZ_TELEOP` with `LIGHT_GREEN` (`0.5`) and `LIGHT_RED` (`0.277`).
+The `color` light tells the driver how much to trust the turret's aim. It only reports; it never changes what the turret does.
 
 | Light | Meaning |
 |-------|---------|
-| Green | The turret is aiming at the hive by itself |
-| Red | The turret is not aiming. The driver should take control with the right stick |
+| Green | The camera sees the hive, or saw it less than `ORANGE_TIME` seconds ago |
+| Orange | Aiming from memory, and it's been at least `ORANGE_TIME` seconds since the last sighting. Probably still right |
+| Red | Don't trust the aim. Take control: the right stick forgets the saved spot, or the left stick overrides it for a moment |
 
-It's red when:
+It's red when any of these is true:
 
-- **The turret doesn't know where the hive is.** That happens at the start of teleop, after the hive tips (the camera sees the cell it was aiming at now facing DOWN), after driving `MEMORY_MAX_DISTANCE` inches without seeing the hive, or after the right stick forgets the saved spot.
-- **The left stick is moving the turret.**
-- **`automatic` is off.**
+- **The turret isn't aiming by itself.** No saved spot yet, the left stick is moving it, or `automatic` is off.
+- **The hive is past the turret's rotation limit.** The turret is stuck at `TURRET_MIN` or `TURRET_MAX`.
+- **You crossed to the other side of the hive.** At each sighting the robot draws a line through the hive, across your path. Crossing to the far side of that line turns it red. Coming back across turns it orange again.
+
+A new sighting draws a new line and goes back to green.
+
+Light settings, in Dashboard under `BIOBUZZ_TELEOP`:
+
+| Setting | Default | What it does |
+|---------|---------|--------------|
+| `LIGHT_GREEN` | `0.5` | Green on the goBILDA light |
+| `LIGHT_ORANGE` | `0.333` | Orange |
+| `LIGHT_RED` | `0.28` | Red |
+| `ORANGE_TIME` | `3` | Seconds without a sighting before green turns orange |
+
+goBILDA light colors: off 0.0, red 0.277, orange 0.333, yellow 0.388, sage 0.444, green 0.5, azure 0.555, blue 0.611, indigo 0.666, violet 0.722, white 1.0.
 
 **Dashboard changes are lost when the robot restarts.** Copy your final values into `BIOBUZZ_TELEOP.java` and redeploy.
 

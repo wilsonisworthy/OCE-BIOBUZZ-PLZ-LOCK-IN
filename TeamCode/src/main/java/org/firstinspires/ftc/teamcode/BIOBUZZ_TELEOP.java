@@ -81,6 +81,8 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static boolean SHOW_TRACKING = false;
     public static double LIGHT_GREEN = 0.500;
     public static double LIGHT_RED = 0.280;
+    public static double LIGHT_ORANGE = 0.333;
+    public static double ORANGE_TIME = 3;
 
     AprilTag hive;
     HiveTracker tracker;
@@ -269,10 +271,18 @@ public class BIOBUZZ_TELEOP extends OpMode {
             colorDetected = "WHITE";
         }
 
-        if (turretAiming) {
+        updateLight();
+    }
+
+    public void updateLight() {
+        boolean atLimit = turretDeg <= TURRET_MIN || turretDeg >= TURRET_MAX;
+
+        if (!turretAiming || atLimit || tracker.getDistancePastHive() > 0) {
+            indicatorLight.setPosition(LIGHT_RED);
+        } else if (tracker.getSecondsSinceSeen() < ORANGE_TIME) {
             indicatorLight.setPosition(LIGHT_GREEN);
         } else {
-            indicatorLight.setPosition(LIGHT_RED);
+            indicatorLight.setPosition(LIGHT_ORANGE);
         }
     }
 
