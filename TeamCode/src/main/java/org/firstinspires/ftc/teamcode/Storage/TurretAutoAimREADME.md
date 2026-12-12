@@ -74,7 +74,7 @@ The `color` light tells the driver how much to trust the turret's aim. It only r
 It's red when any of these is true:
 
 - **The turret isn't aiming by itself.** No saved spot yet, the left stick is moving it, or `automatic` is off.
-- **The hive is past the turret's rotation limit.** The turret is stuck at `TURRET_MIN` or `TURRET_MAX`.
+- **The hive is past the turret's rotation limit.** The turret can't reach it and parks in the middle, or it's held at `TURRET_MIN` or `TURRET_MAX`.
 - **You crossed to the other side of the hive.** At each sighting the robot draws a line through the hive, across your path. Crossing to the far side of that line turns it red. Coming back across turns it orange again.
 
 A new sighting draws a new line and goes back to green.
