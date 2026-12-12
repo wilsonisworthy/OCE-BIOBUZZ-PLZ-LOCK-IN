@@ -79,8 +79,8 @@ public class BIOBUZZ_TELEOP extends OpMode {
     public static double TURRET_MAX_POWER = 0.6;
     public static double TURRET_STICK_SPEED = 100;
     public static boolean SHOW_TRACKING = false;
-    public static double LIGHT_GREEN = 0.5;
-    public static double LIGHT_RED = 0.277;
+    public static double LIGHT_GREEN = 0.500;
+    public static double LIGHT_RED = 0.280;
 
     AprilTag hive;
     HiveTracker tracker;
@@ -160,6 +160,8 @@ public class BIOBUZZ_TELEOP extends OpMode {
 
         hive = new AprilTag(hardwareMap, "Webcam 1");
         tracker = new HiveTracker(hardwareMap, imu);
+
+        indicatorLight.setPosition(0.3);
     }
 
     @Override
